@@ -1,0 +1,17 @@
+{
+  "trailingSlash": false,
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
+  ],
+  "framework": null,
+  "outputDirectory": "public",
+  "buildCommand": "npm run build"
+}

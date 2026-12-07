@@ -79,3 +79,20 @@ html{scroll-padding-top:74px}
 .motion[aria-pressed="true"] .play-icon{display:block}
 @media(max-width:650px){html{scroll-padding-top:60px}.nav-links{gap:clamp(12px,3vw,17px)}.nav-brand svg{width:25px;height:25px}}
 @media(prefers-reduced-motion:reduce){.nav-brand svg{transition:none}.nav-brand:hover svg{transform:none}}
+
+/* The inline vector retains the typeset size and color without emoji substitution. */
+.marquee-star{display:inline-flex;align-items:center;justify-content:center;vertical-align:.25em}
+.marquee-star svg{display:block;width:1em;height:1em}
+.model #poster,.model canvas{transition:opacity .20s ease-out}
+.model[data-ready="true"] #poster{visibility:visible;opacity:0}
+@media(prefers-reduced-motion:reduce){.model #poster,.model canvas{transition:none}}
+
+@media(max-width:650px){
+  .model #poster{width:min(74.85vw,calc(max(420px,100svh - 60px)*.89));max-width:none;height:auto;margin:0;inset:calc(50% + 30px) auto auto 51.2%;transform:translate(-50%,-50%)}
+  .static .model #poster{top:50%}
+}
+.hero[data-control-visible="false"] .motion{visibility:hidden}
+
+/* Moving the halo as a layer avoids repainting the radial gradient during each phone frame. */
+.model[data-profile="phone"]{overflow:clip}
+.model[data-profile="phone"]::before{--glow-center:51% 54%;transform:var(--phone-glow-shift,none);will-change:transform}

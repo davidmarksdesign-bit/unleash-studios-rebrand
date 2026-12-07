@@ -25,3 +25,5 @@ Motion reference: [Happy Lemon](https://happylemon.webflow.io/).
 ## Mobile preview
 
 The two Meshopt-compressed GLBs total approximately 0.70 MB. Narrow and coarse-pointer devices use a lower render scale, smaller environment and CRT buffers, and a narrower GPU budget. The matching mobile poster remains visible until the first rendered frame; reduced motion and unavailable WebGL retain the poster. The headline separator is inline SVG to avoid platform emoji substitution.
+
+The phone profile renders every available frame during scroll and uses a cheaper translucent shell without scene refraction. Idle CRT motion still uses a lower update rate. The desktop rendering profile keeps its original optics and resolution.

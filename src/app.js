@@ -29,14 +29,16 @@ else start().catch(error=>{
 
 async function start(){
   const canvas=document.createElement('canvas');
-  const context=canvas.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:thumb});
+  const lightProfile=matchMedia('(max-width: 650px), (hover: none) and (pointer: coarse)').matches;
+  const antialias=!lightProfile;
+  const context=canvas.getContext('webgl2',{alpha:true,antialias,preserveDrawingBuffer:thumb});
   if(!context) throw new Error('WebGL 2 unavailable');
   model.append(canvas);
-  const lightProfile=matchMedia('(max-width: 650px), (hover: none) and (pointer: coarse)').matches;
+  if(lightProfile)model.dataset.profile='phone';
   // Start both transfers before generating the GPU environment; the poster stays visible.
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [body,logo]=await Promise.all([loader.loadAsync('assets/imac.glb'),loader.loadAsync('assets/logo.glb')]);
-  const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:thumb});
+  const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias,premultipliedAlpha:true,preserveDrawingBuffer:thumb});
   renderer.setClearColor(0,0);
   renderer.transmissionResolutionScale=lightProfile?.36:.5;
   renderer.toneMapping=T.ACESFilmicToneMapping;
@@ -95,9 +97,18 @@ async function start(){
     const materials=Array.isArray(o.material)?o.material:[o.material];
     for(const mat of materials){
       if(mat.name==='Bondi tinted polycarbonate'){
-        mat.transmission=.47;mat.roughness=.24;mat.thickness=.085;
-        mat.attenuationColor.set(0x5cd5df);mat.attenuationDistance=.36;
-        mat.envMapIntensity=.80;
+        if(lightProfile){
+          // Tinted translucency without Three's extra scene capture for refraction.
+          mat.transmission=0;
+          mat.color.set(0x2d8ea3);
+          mat.transparent=true;mat.opacity=.75;mat.depthWrite=false;
+          mat.side=T.FrontSide;mat.forceSinglePass=true;
+          mat.roughness=.28;mat.envMapIntensity=.78;
+        }else{
+          mat.transmission=.47;mat.roughness=.24;mat.thickness=.085;
+          mat.attenuationColor.set(0x5cd5df);mat.attenuationDistance=.36;
+          mat.envMapIntensity=.80;
+        }
       }
     }
   });
@@ -152,7 +163,8 @@ async function start(){
     finalLift=Math.max(0,Math.min(required,room));
     liftPixels=(onlineHeight-document.querySelector('.mast').offsetHeight)*finalLift/(2*baseDistance*Math.tan(T.MathUtils.degToRad(camera.fov/2)));
   }
-  const narrow=()=>model.clientWidth<651;
+  let stageWidth=1,stageHeight=1,navInset=0;
+  const narrow=()=>stageWidth<651;
   let paused=false, heroVisible=true, modelVisible=true, last=0, logoTime=0, raf, baseDistance=5;
   let pointer=null, heroTop=0, heroLeft=0, marquee=null, duration=0;
   const projected=new T.Vector3();
@@ -189,7 +201,7 @@ async function start(){
     let yaw=0,pitch=0;
     if(pointer&&finePointer.matches&&modelVisible){
       projected.copy(aim.position).project(camera);
-      const width=model.clientWidth,height=model.clientHeight;
+      const width=stageWidth,height=stageHeight;
       const centerX=heroLeft+(1+projected.x)*width/2;
       const centerY=heroTop+(1-projected.y)*height/2;
       // Cover the surrounding space, not only the Mac silhouette. The outer band
@@ -212,16 +224,16 @@ async function start(){
   }
   let crtElapsed=Infinity;
   function resize(){
-    let w=model.clientWidth,h=model.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,lightProfile?1.1:1.7));
+    const w=stageWidth=model.clientWidth,h=stageHeight=model.clientHeight;
+    renderer.setPixelRatio(Math.min(devicePixelRatio,lightProfile?1:1.7));
     renderer.setSize(w,h,false);
-    const inset=document.querySelector('.mast').offsetHeight;
+    const inset=navInset=document.querySelector('.mast').offsetHeight;
     const opticalHeight=h-inset;
     camera.setViewOffset(w,opticalHeight,0,-inset,w,h);
     const target=Math.max(1.0,(narrow()?1.20:1.43)/Math.max(.4,camera.aspect));
     baseDistance=(narrow()?4.78:4.63)*target;
     camera.position.set(0,0,baseDistance);
-    camera.lookAt(0,-.06,0);camera.updateProjectionMatrix();
+    camera.lookAt(0,-.06,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
     updateHeroBounds();
     measureLanding();
     buildMarquee();
@@ -237,20 +249,26 @@ async function start(){
     const bank=lift*(-.17+.22*Math.sin(Math.PI*2*spin+.64));
     const yaw=.27+.20*sweep+.14*lift*lift;
     mac.rotation.set(-.085+Math.PI*2*spin,yaw,bank);
-    camera.position.z=baseDistance;
     const landing=finalLift*framing.contact;
     const driftX=lift*(.12+.22*sweep);
     const driftY=.115*lift*lift;
     // Camera distance and scale do not change; the Mac follows a shallow arc.
     aim.position.set(driftX,.035+landing+driftY,0);
-    const inset=document.querySelector('.mast').offsetHeight;
-    const fullHeight=Math.max(1,model.clientHeight);
+    const inset=navInset;
+    const fullHeight=Math.max(1,stageHeight);
     const pixelsPerUnit=(fullHeight-inset)/(2*baseDistance*Math.tan(T.MathUtils.degToRad(camera.fov/2)));
     const haloY=49+inset/fullHeight*51-(liftPixels*framing.contact+pixelsPerUnit*driftY)/fullHeight*100;
-    const haloX=51+pixelsPerUnit*driftX/Math.max(1,model.clientWidth)*100;
-    const glow=`${haloX.toFixed(2)}% ${haloY.toFixed(2)}%`;
-    if(glow!==glowPosition){model.style.setProperty('--glow-center',glow);glowPosition=glow;}
-    camera.updateMatrixWorld();
+    const haloX=51+pixelsPerUnit*driftX/Math.max(1,stageWidth)*100;
+    if(lightProfile){
+      const glow=`${(haloX-51).toFixed(2)}%,${(haloY-54).toFixed(2)}%,0`;
+      if(glow!==glowPosition){
+        model.style.setProperty('--phone-glow-shift',`translate3d(${glow})`);
+        glowPosition=glow;
+      }
+    }else{
+      const glow=`${haloX.toFixed(2)}% ${haloY.toFixed(2)}%`;
+      if(glow!==glowPosition){model.style.setProperty('--glow-center',glow);glowPosition=glow;}
+    }
     updateAim(aimDt,spin);
     shadow.position.set(.04+driftX,-1.01+landing+.40*driftY,.10);
     shadow.material.opacity=1-.35*lift;
@@ -273,11 +291,14 @@ async function start(){
     model.dataset.bank=bank.toFixed(4);
     model.dataset.driftX=driftX.toFixed(4);
   }
+  let lastMotion=-1,lastContact=-1;
   function frame(t){
     const elapsed=last?(t-last)/1000:1;
-    if(!paused&&modelVisible&&!document.hidden&&(!lightProfile||elapsed>=1/44)){
+    const moving=Math.abs(m.p-lastMotion)>.000001||Math.abs(framing.contact-lastContact)>.000001;
+    // While turning, render every available browser frame. Only idle CRT motion is capped.
+    if(!paused&&modelVisible&&!document.hidden&&(!lightProfile||moving||elapsed>=1/28)){
       const dt=Math.min(elapsed,.10);
-      last=t;render(Math.min(dt,.075),dt);
+      last=t;lastMotion=m.p;lastContact=framing.contact;render(Math.min(dt,.075),dt);
     }else if(paused||!modelVisible||document.hidden)last=t;
     raf=requestAnimationFrame(frame);
   }

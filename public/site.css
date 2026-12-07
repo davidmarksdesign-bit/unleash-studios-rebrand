@@ -92,3 +92,7 @@ html{scroll-padding-top:74px}
   .static .model #poster{top:50%}
 }
 .hero[data-control-visible="false"] .motion{visibility:hidden}
+
+/* Moving the halo as a layer avoids repainting the radial gradient during each phone frame. */
+.model[data-profile="phone"]{overflow:clip}
+.model[data-profile="phone"]::before{--glow-center:51% 54%;transform:var(--phone-glow-shift,none);will-change:transform}

@@ -21,3 +21,7 @@ Open http://localhost:4173. For an offline copy, run `npm run portable` after bu
 - This is a separate microsite, not the studio homepage. The call link opens an email draft rather than a calendar. Search indexing is disabled.
 
 Motion reference: [Happy Lemon](https://happylemon.webflow.io/).
+
+## Mobile preview
+
+The two Meshopt-compressed GLBs total approximately 0.70 MB. Narrow and coarse-pointer devices use a lower render scale, smaller environment and CRT buffers, and a narrower GPU budget. The matching mobile poster remains visible until the first rendered frame; reduced motion and unavailable WebGL retain the poster. The headline separator is inline SVG to avoid platform emoji substitution.

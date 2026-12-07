@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -31,9 +32,13 @@ async function start(){
   const context=canvas.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:thumb});
   if(!context) throw new Error('WebGL 2 unavailable');
   model.append(canvas);
+  const lightProfile=matchMedia('(max-width: 650px), (hover: none) and (pointer: coarse)').matches;
+  // Start both transfers before generating the GPU environment; the poster stays visible.
+  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const [body,logo]=await Promise.all([loader.loadAsync('assets/imac.glb'),loader.loadAsync('assets/logo.glb')]);
   const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:thumb});
   renderer.setClearColor(0,0);
-  renderer.transmissionResolutionScale=.5;
+  renderer.transmissionResolutionScale=lightProfile?.36:.5;
   renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.12;
   const scene=new T.Scene();
@@ -44,7 +49,7 @@ async function start(){
   const key=new T.DirectionalLight(0xfff0da,2.2);key.position.set(-3,5,5);scene.add(key);
   const rim=new T.DirectionalLight(0xc0f4f1,1.33);rim.position.set(3,1,-4);scene.add(rim);
   const generator=new T.PMREMGenerator(renderer); const room=new RoomEnvironment();
-  const environment=generator.fromScene(room,.05);
+  const environment=generator.fromScene(room,.05,.1,100,{size:lightProfile?128:256});
   scene.environment=environment.texture;scene.environmentIntensity=.38;room.dispose();generator.dispose();
 
   const logoScene=new T.Scene();logoScene.background=new T.Color(0x061915);
@@ -52,10 +57,8 @@ async function start(){
   logoCamera.position.z=4.55;
   logoScene.add(new T.HemisphereLight(0xb6fff0,0x43725b,2.3));
   const screenKey=new T.DirectionalLight(0xc9ffdc,2.5);screenKey.position.set(2,2,3);logoScene.add(screenKey);
-  const rt=new T.WebGLRenderTarget(512,360,{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
+  const rt=new T.WebGLRenderTarget(lightProfile?256:512,lightProfile?180:360,{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
   const logoPivot=new T.Group();logoScene.add(logoPivot);
-  const loader=new GLTFLoader();
-  const [body,logo]=await Promise.all([loader.loadAsync('assets/imac.glb'),loader.loadAsync('assets/logo.glb')]);
   mac.add(body.scene);
   logoPivot.add(logo.scene);
   logoPivot.scale.setScalar(.8);
@@ -207,9 +210,10 @@ async function start(){
     if(yaw===0&&Math.abs(aim.rotation.y)<.0005)aim.rotation.y=0;
     if(pitch===0&&Math.abs(aim.rotation.x)<.0005)aim.rotation.x=0;
   }
+  let crtElapsed=Infinity;
   function resize(){
     let w=model.clientWidth,h=model.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,narrow()?1.35:1.7));
+    renderer.setPixelRatio(Math.min(devicePixelRatio,lightProfile?1.1:1.7));
     renderer.setSize(w,h,false);
     const inset=document.querySelector('.mast').offsetHeight;
     const opticalHeight=h-inset;
@@ -253,9 +257,13 @@ async function start(){
     logoTime+=dt;
     logoPivot.rotation.y=thumb?-.18:Math.sin(logoTime*.9)*.67;
     logoPivot.rotation.x=thumb?.08:Math.cos(logoTime*.65)*.13;
-    renderer.setRenderTarget(rt);
-    renderer.render(logoScene,logoCamera);
-    renderer.setRenderTarget(null);
+    crtElapsed+=aimDt;
+    if(!lightProfile||crtElapsed>=1/25||thumb){
+      renderer.setRenderTarget(rt);
+      renderer.render(logoScene,logoCamera);
+      renderer.setRenderTarget(null);
+      crtElapsed=0;
+    }
     renderer.render(scene,camera);
     model.dataset.progress=p.toFixed(3);model.dataset.flip=String(mac.rotation.x);
     model.dataset.logoAngle=logoPivot.rotation.y.toFixed(3);
@@ -266,21 +274,27 @@ async function start(){
     model.dataset.driftX=driftX.toFixed(4);
   }
   function frame(t){
-    const dt=last?Math.min((t-last)/1000,.10):0;last=t;
-    if(!paused&&modelVisible&&!document.hidden)render(Math.min(dt,.045),dt);
+    const elapsed=last?(t-last)/1000:1;
+    if(!paused&&modelVisible&&!document.hidden&&(!lightProfile||elapsed>=1/44)){
+      const dt=Math.min(elapsed,.10);
+      last=t;render(Math.min(dt,.075),dt);
+    }else if(paused||!modelVisible||document.hidden)last=t;
     raf=requestAnimationFrame(frame);
   }
   new ResizeObserver(resize).observe(model);
   const visibility=new IntersectionObserver(entries=>{
     for(const entry of entries){
-      if(entry.target===hero)heroVisible=entry.isIntersecting;
+      if(entry.target===hero){
+        heroVisible=entry.isIntersecting;
+        hero.dataset.controlVisible=String(entry.intersectionRatio>.18);
+      }
       else {
         modelVisible=entry.isIntersecting;
         if(!modelVisible)pointer=null;
       }
     }
     syncMarquee();
-  });
+  },{threshold:[0,.18]});
   visibility.observe(hero);
   visibility.observe(model);
   if(thumb){const pose=Number(modes.get('thumb'));m.p=Number.isFinite(pose)?gsap.utils.clamp(0,1,pose):0;}

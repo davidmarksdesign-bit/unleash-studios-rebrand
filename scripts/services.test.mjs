@@ -260,3 +260,42 @@ test('a real fold starts at the midpoint during touch, not at release',()=>{
     assert.deepEqual(rows.map(row=>row.note.attrs['aria-hidden']),['true','false','true']);
   });
 });
+
+test('Design stays open if the next heading is not ready, then hands off directly to Development',()=>{
+  phoneHarness({},({section,rows,scroll})=>{
+    scroll(210);scroll(1082);
+    assert.equal(section.dataset.active,'design');
+    const dev=rows[2].button,measure=dev.getBoundingClientRect;
+    dev.getBoundingClientRect=()=>({top:610,bottom:654});
+    scroll(1615);
+    assert.equal(section.dataset.active,'design');
+    dev.getBoundingClientRect=measure;
+    scroll(1629);
+    assert.equal(section.dataset.active,'development');
+    assert.equal(dev.getBoundingClientRect().top,272);
+  });
+});
+
+test('Development closes after its tail leaves, even after a one-pixel scroll',()=>{
+  phoneHarness({},({section,scroll,offsets})=>{
+    scroll(210);scroll(1082);scroll(1214);
+    assert.equal(section.dataset.active,'development');
+    scroll(1745);assert.equal(section.dataset.active,'development');
+    scroll(1746);assert.equal(section.dataset.active,'none');
+    assert.equal(offsets.at(-1),-700);
+  });
+});
+
+test('momentum during Development’s fold restores the heading and intro before the photo',()=>{
+  phoneHarness({animated:true},({section,rows,scroll,touch,release,settle,frame})=>{
+    scroll(210);frame(PHONE_OPEN_MS);settle();
+    scroll(1082);frame(PHONE_OPEN_MS);settle();
+    touch();scroll(1214,false);
+    assert.equal(section.dataset.active,'development');
+    assert.equal(section.dataset.phoneFolding,'true');
+    scroll(1610,false);frame(PHONE_OPEN_MS);
+    release();settle();
+    assert.equal(rows[2].button.getBoundingClientRect().top,272);
+    assert.equal(section.dataset.phoneFolding,undefined);
+  });
+});

@@ -83,6 +83,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   const clearFold=()=>{
     if(!fold)return;
     const current=fold;fold=null;
+    delete section.dataset.phoneFolding;
     for(const animation of current.animations){
       animation.onfinish=null;
       animation.cancel();
@@ -94,17 +95,28 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       note.style.height='';
     }
   };
+  const closeDevelopmentOutsideView=()=>{
+    if(active!==rows.length-1||active<0)return false;
+    const row=rows[active],measure=()=>row.getBoundingClientRect().bottom;
+    const bottom=measure();
+    if(bottom>0)return false;
+    phoneSwap(-1,measure,bottom);
+    return true;
+  };
   const finishFold=()=>{
     if(!fold?.done)return;
-    const {heading,anchor}=fold,top=heading.getBoundingClientRect().top;
+    const {heading,anchor,restoreDevelopmentIntro}=fold;
+    const top=heading.getBoundingClientRect().top;
+    const recover=restoreDevelopmentIntro&&rows[active].getBoundingClientRect().bottom>0
+      ?innerHeight*.34:null;
     // Resize exactly once after the paired animations. The temporary spacer
     // has offset every lost pixel above the incoming heading until now.
     clearFold();
-    const target=anchor===null?top:Math.max(top,anchor);
+    const target=Math.max(top,anchor??top,recover??top);
     const offset=heading.getBoundingClientRect().top-target;
     if(Math.abs(offset)>1)window.scrollTo({top:window.scrollY+offset,behavior:'instant'});
     settledY=window.scrollY;
-    requestAnimationFrame(onLayoutChange);
+    if(!closeDevelopmentOutsideView())requestAnimationFrame(onLayoutChange);
   };
   const smoothForward=(index,top,anchor)=>{
     const incoming=notes[index],outgoing=notes[active];
@@ -126,8 +138,10 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     incoming.style.height='0px';
     setActive(index);
     const openHeight=body.scrollHeight;
-    const state={incoming,outgoing,spacer,heading:buttons[index],anchor:anchor!==top?anchor:null,animations:[],done:false};
+    const state={incoming,outgoing,spacer,heading:buttons[index],anchor:anchor!==top?anchor:null,
+      headingPageTop:top+window.scrollY,index,animations:[],done:false};
     fold=state;
+    section.dataset.phoneFolding='true';
     if(!openHeight){clearFold();return false;}
     const plan=phoneFoldPlan(openHeight,closeHeight);
     const animate=(el,height,duration)=>el.animate({height},{duration,easing:FOLD_EASE,fill:'forwards'});
@@ -139,6 +153,10 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     reveal.onfinish=()=>{
       if(fold!==state)return;
       state.done=true;
+      // Momentum during the reveal must not strand the reader at the photo.
+      // Leave the footer alone if the user has passed the whole panel.
+      state.restoreDevelopmentIntro=index===rows.length-1
+        &&state.headingPageTop-window.scrollY<innerHeight*.22;
       if(spacer)waitForQuiet();
       else if(!touching)finishFold();
     };
@@ -149,6 +167,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     if(!mobile.matches||reduced||touching||motion?.paused)return;
     if(fold){finishFold();return;}
     const delta=window.scrollY-settledY;
+    if(delta>=0&&closeDevelopmentOutsideView())return;
     if(!initial&&Math.abs(delta)<PHONE_SCROLL_DEADBAND)return;
     settledY=window.scrollY;
     if(held>=0){
@@ -174,9 +193,12 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     }
     if(active<0)return;
     const row=rows[active],bounds=row.getBoundingClientRect();
-    if(bounds.bottom<=0){
-      phoneSwap(-1,()=>row.getBoundingClientRect().bottom,bounds.bottom);
-    }else if(bounds.top>=innerHeight)phoneSwap(-1);
+    // While moving down, intermediate offers only close as part of a
+    // handoff. If the entire Services area was skipped, clear its state.
+    if(direction>0&&bounds.bottom<=0&&rows.at(-1).getBoundingClientRect().bottom<=0){
+      const last=rows.at(-1),measure=()=>last.getBoundingClientRect().bottom;
+      phoneSwap(-1,measure,measure());
+    }else if(direction<0&&bounds.top>=innerHeight)phoneSwap(-1);
   };
   const sync=()=>{
     paint=0;

@@ -27,9 +27,13 @@ test('both bundled models are complete GLB 2.0 files', () => {
   assert(readdirSync(resolve(root,'assets')).length>=7);
 });
 
-test('center and marquee use drawn asterisks rather than an emoji or arch image', () => {
+test('Clay Passage sits in the nav while the marquee keeps its drawn asterisks', () => {
   const html = read('index.html');
-  assert.match(html, /class="nav-brand"[^>]*><svg/);
+  const [,nav] = html.match(/class="nav-brand"[^>]*>([\s\S]*?)<\/a>/);
+  assert.match(nav, /<svg class="nav-passage"/);
+  const markPaths = svg => [...svg.matchAll(/<path d="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(markPaths(nav), markPaths(read('favicon-clay-circle.svg')));
+  assert.match(read('site.css'), /\.nav-brand\{[^}]*color:var\(--clay\)/);
   assert.equal((html.match(/class="word-tile"[^>]*><span class="word-unit">[^<]*<span class="word-star"><svg/g) ?? []).length, 3);
   assert.doesNotMatch(html, /✳|nav-arch/);
 });

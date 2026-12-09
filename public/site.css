@@ -289,3 +289,24 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   .service-note .service-includes{font-size:14px}
   .service-note .service-sprint{font-size:12px}
 }
+
+/* Desktop keeps its image column and midpoint cue. Closed copy takes up
+   no height; only the disclosure track eases, not the row's spacing. */
+@media(min-width:651px){
+  .service-line,.service-line:not(:last-child){min-height:0}
+  .service-note,.service-note[aria-hidden="false"]{
+    display:grid;grid-template-rows:0fr;margin-top:0;overflow:hidden;
+    opacity:1;transform:none;transition:none;
+  }
+  .service-note[aria-hidden="false"]{grid-template-rows:1fr}
+  .service-note-body{display:block;min-height:0;overflow:hidden}
+  .service-note-body::before{content:"";display:block;height:14px}
+}
+@media(min-width:651px) and (prefers-reduced-motion:no-preference){
+  html:has(.services[data-desktop-folding="true"]){overflow-anchor:none}
+  .service-note,.service-note[aria-hidden="false"]{
+    transition:grid-template-rows .45s cubic-bezier(.38,0,.25,1),visibility 0s linear .45s;
+  }
+  .service-note[aria-hidden="false"]{transition-delay:0s}
+  .services[data-phone-still="true"] .service-note{transition:none}
+}

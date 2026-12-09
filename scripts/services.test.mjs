@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {serviceInFocus,phoneNextService,phonePreviousService,phoneFastScroll,phoneExitBox,PHONE_CLOSE_MS,PHONE_OPEN_MS,PHONE_HANDOFF_LEAD_MS,mountServices} from '../src/services.mjs';
+import {serviceInFocus,DESKTOP_FOLD_MS,phoneNextService,phonePreviousService,phoneFastScroll,phoneExitBox,PHONE_CLOSE_MS,PHONE_OPEN_MS,PHONE_HANDOFF_LEAD_MS,mountServices} from '../src/services.mjs';
 import {readFileSync} from 'node:fs';
 test('service zones open and close in both scroll directions',()=>{
   const rows=[{top:100,bottom:214},{top:214,bottom:328},{top:328,bottom:442}];
@@ -93,7 +93,7 @@ test('phone styles keep tighter closed rows and no layout-filling spacer',()=>{
   assert.match(css,/margin-bottom:calc\(10px \+ 1rem\)/);
   assert.match(css,/grid-template-rows:0fr/);
   assert.match(css,/\.service-fold-exit\{position:absolute/);
-  assert.doesNotMatch(css,/service-fold-balance|transition:grid-template-rows/);
+  assert.doesNotMatch(css.split('/* Desktop keeps')[0],/service-fold-balance|transition:grid-template-rows/);
 });
 
 test('fast scroll is measured by viewport travel and normal reading drags are not fast',()=>{
@@ -412,4 +412,65 @@ test('fast upward flick keeps the headings closed until deliberate scrolling res
     assert.equal(section.dataset.active,'development');
     assert.deepEqual(offsets,[700]);
   });
+});
+
+test('closed desktop rows give up copy height while the image column and phone rules remain',()=>{
+  const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
+  const desk=css.slice(css.lastIndexOf('/* Desktop keeps'));
+  assert.match(desk,/@media\(min-width:651px\)/);
+  assert.match(desk,/\.service-line,\.service-line:not\(:last-child\)\{min-height:0\}/);
+  assert.match(desk,/display:grid;grid-template-rows:0fr/);
+  assert.match(desk,/aria-hidden="false"\]\{grid-template-rows:1fr\}/);
+  assert.match(desk,/grid-template-rows \.45s cubic-bezier\(\.38,0,\.25,1\)/);
+  assert.match(desk,/prefers-reduced-motion:no-preference/);
+  assert.equal(DESKTOP_FOLD_MS,450);
+});
+
+test('desktop keeps the midpoint cue but waits for eased layout to settle before handing off',()=>{
+  const originals=new Map(),frames=[],timers=new Map(),events={};
+  const stub=(key,value)=>{originals.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});};
+  let y=0,id=0,refreshes=0;
+  const scrollCalls=[];
+  stub('window',{get scrollY(){return y;},scrollTo(...args){scrollCalls.push(args);}});
+  stub('innerHeight',800);
+  stub('matchMedia',()=>({matches:false,addEventListener(){}}));
+  stub('addEventListener',(k,fn)=>events[k]=fn);
+  stub('requestAnimationFrame',fn=>{frames.push(fn);return ++id;});
+  stub('setTimeout',(fn,ms)=>{timers.set(++id,{fn,ms});return id;});
+  stub('clearTimeout',key=>timers.delete(key));
+  const node=()=>({attrs:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(){}});
+  const rows=['strategy','design','development'].map((service,i)=>{
+    const button=node(),note=node();
+    return {dataset:{service},button,
+      querySelector(selector){return selector==='button'?button:selector==='.service-note'?note:null;},
+      getBoundingClientRect(){return {top:500+200*i-y,bottom:700+200*i-y};}};
+  });
+  const section={...node(),dataset:{},querySelectorAll:()=>rows};
+  const paint=()=>{while(frames.length)frames.splice(0).forEach(f=>f());};
+  const scroll=next=>{y=next;events.scroll();paint();};
+  const finish=()=>{
+    for(const [key,{fn,ms}] of [...timers]){
+      assert.equal(ms,450);
+      timers.delete(key);fn();
+    }
+    paint();
+  };
+  try{
+    mountServices(section,{onLayoutChange:()=>refreshes++});paint();
+    scroll(90);
+    assert.equal(section.dataset.active,'strategy');
+    scroll(300);
+    assert.equal(section.dataset.active,'strategy');
+    finish();
+    assert.equal(section.dataset.active,'design');
+    finish();
+    scroll(90);
+    assert.equal(section.dataset.active,'strategy');
+    finish();
+    assert.equal(refreshes,3);
+    assert.deepEqual(scrollCalls,[]);
+    assert.deepEqual(rows.map(row=>row.button.attrs['aria-expanded']),['true','false','false']);
+  }finally{
+    for(const [key,value] of originals)if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key];
+  }
 });

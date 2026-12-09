@@ -6,7 +6,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { mountMarquees } from './marquee.mjs';
 import { mountServices } from './services.mjs';
-import { renderRatio, SCROLL_SETTLE_MS } from './render-quality.mjs';
+import { renderRatio, holdRenderBuffer, SCROLL_SETTLE_MS } from './render-quality.mjs';
 gsap.registerPlugin(ScrollTrigger);
 
 const model=document.getElementById('model');
@@ -20,16 +20,35 @@ const word=document.querySelector('.word-track');
 const finePointer=matchMedia('(any-hover: hover) and (any-pointer: fine)');
 const projects=document.querySelector('.project-track');
 const modes=new URLSearchParams(location.search);
+// This review link should reload from the hero, not restore a prior test
+// position. Explicit navigation links and the production URL keep defaults.
+if(modes.has('preview')&&!location.hash){
+  history.scrollRestoration='manual';
+  window.scrollTo({top:0,behavior:'instant'});
+}
 const thumb=modes.has('thumb');
+const stillProbe=!thumb&&modes.get('imac')==='still';
 const motion=(!thumb&&!reduced.matches)
   ?mountMarquees({hero,word,projects,button:pauseButton})
   :null;
-mountServices(document.querySelector('.services'),{motion,reduced:reduced.matches||thumb});
+const services=document.querySelector('.services');
+mountServices(services,{
+  motion,reduced:reduced.matches||thumb,onLayoutChange:()=>ScrollTrigger.refresh()
+});
 reduced.addEventListener('change',()=>location.reload());
 
 if (reduced.matches && !thumb) {
   document.body.classList.add('static');
   projects?.parentElement.setAttribute('tabindex','0');
+}
+else if(stillProbe){
+  // Same sticky geometry and live accordion, without creating a WebGL canvas.
+  model.dataset.diagnostic='still';
+  const tint={mix:0};
+  const fade=gsap.to(tint,{mix:1,duration:.96,ease:'sine.inOut',paused:true,
+    onUpdate:()=>document.body.style.setProperty('--mint-opacity',String(tint.mix))});
+  const sync=trigger=>{if(!motion?.paused){if(scrollY>=trigger.start)fade.play();else fade.reverse();}};
+  ScrollTrigger.create({trigger:contact,start:'top 30%',onEnter:sync,onLeaveBack:sync,onRefresh:sync});
 }
 else start().catch(error=>{
   console.warn('Using the static iMac poster:',error.message);
@@ -201,10 +220,19 @@ async function start(){
     if(pitch===0&&Math.abs(aim.rotation.x)<.0005)aim.rotation.x=0;
   }
   let scrollAt=-Infinity,renderDpr=0,slow=false,lateFrames=0,frameSamples=0;
-  let lastMotion=false,crtElapsed=Infinity,lastModelProgress=-1;
+  let lastMotion=false,lastServicesMotion=false,lastFold=false,servicesVisible=false,crtElapsed=Infinity,lastModelProgress=-1;
+  if(services){
+    new IntersectionObserver(([entry])=>{servicesVisible=entry.isIntersecting;}).observe(services);
+  }
+  const phoneIsFolding=()=>services?.dataset.phoneFolding==='true';
   const setResolution=(moving,force=false)=>{
+    const folding=isMobile()&&phoneIsFolding();
+    // A drawing-buffer resize reallocates the drawing and transmission targets.
+    // Keep the current buffer through an accordion handoff unless the viewport resized.
+    if(holdRenderBuffer({folding,force,currentRatio:renderDpr}))return;
+    renderer.transmissionResolutionScale=isMobile()?.4:.5;
     const ratio=renderRatio({width:stageWidth,height:stageHeight,dpr:devicePixelRatio,
-      mobile:isMobile(),moving,slow});
+      mobile:isMobile(),moving,slow,servicesVisible});
     if(!force&&Math.abs(ratio-renderDpr)<.01)return;
     renderDpr=ratio;
     renderer.setDrawingBufferSize(stageWidth,stageHeight,ratio);
@@ -214,7 +242,6 @@ async function start(){
     const w=stageWidth=Math.max(1,model.clientWidth);
     const h=stageHeight=Math.max(1,model.clientHeight);
     const inset=navInset=document.querySelector('.mast').offsetHeight;
-    renderer.transmissionResolutionScale=isMobile()?.4:.5;
     setResolution(lastMotion,true);
     const opticalHeight=h-inset;
     camera.setViewOffset(w,opticalHeight,0,-inset,w,h);
@@ -280,12 +307,15 @@ async function start(){
       render(0,0,true);
     }else if(!paused&&modelVisible&&!document.hidden){
       if(isMobile()){
-        const moving=t-scrollAt<SCROLL_SETTLE_MS||Math.abs(lastModelProgress-m.p)>.0005;
-        if(moving!==lastMotion){
-          lastMotion=moving;
+        const folding=phoneIsFolding();
+        const moving=folding||t-scrollAt<SCROLL_SETTLE_MS||Math.abs(lastModelProgress-m.p)>.0005;
+        const servicesMotion=moving&&servicesVisible;
+        if(moving!==lastMotion||servicesMotion!==lastServicesMotion||folding!==lastFold){
+          lastMotion=moving;lastFold=folding;
+          lastServicesMotion=servicesMotion;
           setResolution(moving);
           frameSamples=lateFrames=0;
-        }else if(moving&&!slow&&dt>0){
+        }else if(moving&&!folding&&!slow&&dt>0){
           lateFrames+=Number(dt>.024);
           if(++frameSamples>=28){
             if(lateFrames/frameSamples>.48){slow=true;setResolution(true);}
@@ -311,6 +341,7 @@ async function start(){
   const clearPointer=()=>{pointer=null;};
   const trackPointer=event=>{
     if(event.pointerType==='touch'||!finePointer.matches){clearPointer();return;}
+    if(!pointer)updateHeroBounds();
     pointer={x:event.clientX,y:event.clientY};
   };
   // Track the viewport, not a hover target whose children move under the pointer.
@@ -326,7 +357,7 @@ async function start(){
   addEventListener('blur',clearPointer,eventOptions);
   addEventListener('scroll',()=>{
     scrollAt=performance.now();
-    updateHeroBounds();
+    if(pointer&&finePointer.matches)updateHeroBounds();
   },{passive:true,signal:pointerListeners.signal});
   phone.addEventListener('change',()=>{
     lastMotion=slow=false;

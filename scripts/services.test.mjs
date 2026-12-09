@@ -63,3 +63,16 @@ test('approved sprint names and proposed timelines are stated together',()=>{
   const pairs=[...html.matchAll(/<p class="service-sprint">([^<]+)<\/p>\s*<p class="service-package">([^<]+)<\/p>/g)].map(([,a,b])=>[a,b]);
   assert.deepEqual(pairs,[['Strategy Sprint · 1 week','Digital Triage'],['Design Sprint · 2–3 weeks','Brand to Prototype'],['Full Website Sprint · 4–6 weeks','Zero to One']]);
 });
+
+test('each photo is anchored in its own service row without adding scroll height',()=>{
+  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+  const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
+  const rows=html.split('<div class="service-line" data-service="').slice(1);
+  assert.equal(rows.length,3);
+  for(const row of rows){
+    const service=row.split('"')[0];
+    assert.match(row,new RegExp('class="service-copy"[\\s\\S]*?data-service-image="'+service+'"'));
+    assert.equal([...row.matchAll(/data-service-image=/g)].length,1);
+  }
+  assert.match(css,/\.service-media\{[^}]*height:0;grid-column:2;grid-row:1;align-self:center/);
+});

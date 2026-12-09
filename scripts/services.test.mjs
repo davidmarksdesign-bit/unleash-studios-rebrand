@@ -86,52 +86,80 @@ test('all service headings use the nav’s synchronized Clay sweep',()=>{
   assert.match(css,/\.service-label\{transition:background-position \.32s cubic-bezier\(\.25,\.65,\.35,1\)/);
 });
 
-test('on phones services are manual, with content collapsed in a single column',()=>{
+test('phone disclosures keep their single-column reading layout',()=>{
   const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
   const js=readFileSync(new URL('../src/services.mjs',import.meta.url),'utf8');
   assert.match(js,/mobile=matchMedia\('\(max-width: 650px\)'\)/);
-  assert.match(js,/if\(!isAutomatic\(\)\|\|motion\?\.paused\)return/);
+  assert.match(js,/if\(reduced\|\|motion\?\.paused\)return/);
   assert.match(css,/\.service-note\[aria-hidden="true"\]\{display:none\}/);
   assert.match(css,/\.service-line,\.service-line:not\(:last-child\)\{\s*display:flex;flex-direction:column/);
   assert.match(css,/\.service-media\{display:none;order:1;height:auto;width:100%/);
   assert.match(css,/\.service-note \.service-individual,\.service-individual-list\{order:2\}/);
 });
 
-test('phone taps open one service and scrolling does not change the selection',()=>{
+function phoneHarness({reduced=false}={},check){
   const originals=new Map();
   const inject=(name,value)=>{originals.set(name,Object.getOwnPropertyDescriptor(globalThis,name));Object.defineProperty(globalThis,name,{configurable:true,writable:true,value});};
-  const tasks=[], handlers={};
+  const tasks=[], handlers={}, offsets=[];
+  let scrollY=0,reflows=0;
+  inject('innerHeight',800);
   inject('matchMedia',()=>({matches:true,addEventListener(){}}));
   inject('addEventListener',(name,fn)=>handlers[name]=fn);
   inject('requestAnimationFrame',fn=>tasks.push(fn));
-  inject('window',{scrollBy(){}});
-  const restore=()=>{for(const [name,descriptor] of originals){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];}};
-  const createPart=attrs=>({
-    attrs:{...attrs},handlers:{},
-    setAttribute(k,v){this.attrs[k]=v;},
-    addEventListener(k,v){this.handlers[k]=v;},
-    getBoundingClientRect(){return {top:20};}
+  inject('window',{scrollBy({top}){offsets.push(top);scrollY+=top;}});
+  const part=attrs=>({attrs:{...attrs},handlers:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,v){this.handlers[k]=v;}});
+  const rows=['strategy','design','development'].map((service,i)=>{
+    const button=part({'aria-expanded':'false'}), note=part({'aria-hidden':'true'});
+    const getBoundingClientRect=()=>{
+      const top=650+i*132-scrollY+rows.slice(0,i).reduce((n,r)=>n+(r.button.attrs['aria-expanded']==='true'?700:0),0);
+      return {top,bottom:top+132+(button.attrs['aria-expanded']==='true'?700:0)};
+    };
+    button.getBoundingClientRect=getBoundingClientRect;
+    return {dataset:{service},button,note,getBoundingClientRect,querySelector:s=>s==='button'?button:note};
   });
-  const rows=['strategy','design','development'].map(service=>{
-    const button=createPart({'aria-expanded':'false'}), note=createPart({'aria-hidden':'true'});
-    return {dataset:{service},button,note,querySelector:s=>s==='button'?button:note};
-  });
-  const section={...createPart({}),dataset:{active:'none'},querySelectorAll:()=>rows};
-  let reflows=0;
+  const section={...part({}),dataset:{active:'none'},querySelectorAll:()=>rows};
+  const run=()=>{while(tasks.length)tasks.shift()();};
+  const scroll=y=>{scrollY=y;handlers.scroll?.();run();};
   try{
-    mountServices(section,{onLayoutChange:()=>reflows++});
-    const run=()=>{while(tasks.length)tasks.shift()();};
+    mountServices(section,{reduced,onLayoutChange:()=>reflows++});
     run();
-    assert.equal(section.dataset.active,'none');
-    rows[0].button.handlers.click();run();
-    handlers.scroll();run();
-    assert.equal(section.dataset.active,'strategy');
-    rows[2].button.handlers.click();run();
-    assert.equal(section.dataset.active,'development');
-    assert.deepEqual(rows.map(r=>r.button.attrs['aria-expanded']),['false','false','true']);
-    assert.deepEqual(rows.map(r=>r.note.attrs['aria-hidden']),['true','true','false']);
-    rows[2].button.handlers.click();run();
-    assert.equal(section.dataset.active,'none');
-    assert.equal(reflows,3);
-  }finally{restore();}
+    check({rows,section,scroll,offsets,getReflows:()=>reflows,tap:i=>{rows[i].button.handlers.click();run();}});
+  }finally{
+    for(const [name,descriptor] of originals){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];}
+  }
+}
+
+test('phone scroll opens at 55% height, keeps the whole panel readable, and anchors the next heading',()=>{
+  phoneHarness({},({rows,section,scroll,offsets,getReflows})=>{
+    scroll(209);assert.equal(section.dataset.active,'none');
+    scroll(210);assert.equal(section.dataset.active,'strategy');
+    scroll(1481);assert.equal(section.dataset.active,'strategy');
+    scroll(1490);assert.equal(section.dataset.active,'design');
+    assert.deepEqual(offsets,[-700]);
+    assert.equal(rows[1].getBoundingClientRect().top,-8);
+    assert.deepEqual(rows.map(r=>r.note.attrs['aria-hidden']),['true','false','true']);
+    assert.equal(getReflows(),3);
+    scroll(1650);assert.equal(section.dataset.active,'development');
+    scroll(1800);assert.equal(section.dataset.active,'none');
+  });
+});
+
+test('mobile tap overrides auto-open until the row leaves view',()=>{
+  phoneHarness({},({section,scroll,tap})=>{
+    scroll(210);assert.equal(section.dataset.active,'strategy');
+    tap(0);assert.equal(section.dataset.active,'none');
+    scroll(240);assert.equal(section.dataset.active,'none');
+    scroll(790);assert.equal(section.dataset.active,'design');
+    scroll(0);assert.equal(section.dataset.active,'design');
+    scroll(-30);assert.equal(section.dataset.active,'none');
+    scroll(210);assert.equal(section.dataset.active,'strategy');
+  });
+});
+
+test('reduced motion leaves phone services tap-only',()=>{
+  phoneHarness({reduced:true},({section,scroll,tap})=>{
+    scroll(210);assert.equal(section.dataset.active,'none');
+    tap(1);assert.equal(section.dataset.active,'design');
+    scroll(1800);assert.equal(section.dataset.active,'design');
+  });
 });

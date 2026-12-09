@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {desktopCue,DESKTOP_FOLD_MS,phoneNextService,phonePreviousService,phoneFastScroll,phoneExitBox,PHONE_CLOSE_MS,PHONE_OPEN_MS,PHONE_HANDOFF_LEAD_MS,mountServices} from '../src/services.mjs';
+import {desktopCue,DESKTOP_FOLD_MS,phoneNextService,phonePreviousService,phoneFastScroll,phoneExitBox,PHONE_CLOSE_MS,PHONE_OPEN_MS,PHONE_HANDOFF_LEAD_MS,mountServices,revealServiceCopy} from '../src/services.mjs';
 import {readFileSync} from 'node:fs';
 test('desktop heading and tail cues use different reading bands',()=>{
   const bounds=(...edges)=>edges.map(bottom=>({bottom}));
@@ -322,7 +322,7 @@ test('Services fold preserves the existing WebGL buffer and skips touch-only hov
   assert.match(app,/if\(holdRenderBuffer\(\{folding,force,currentRatio:renderDpr\}\)\)return;[\s\S]*?setDrawingBufferSize/);
   assert.match(app,/if\(pointer&&finePointer.matches\)updateHeroBounds\(\)/);
   const services=readFileSync(new URL('../src/services.mjs',import.meta.url),'utf8');
-  assert.match(services,/finalEffect.onfinish=\(\)=>\{[\s\S]*?clearFold\(\);[\s\S]*?requestAnimationFrame\(onLayoutChange\)/);
+  assert.match(services,/finalEffect.onfinish=\(\)=>\{[\s\S]*?clearFold\(\{keepCopy:true\}\);[\s\S]*?requestAnimationFrame\(onLayoutChange\)/);
 });
 
 test('interruption removes the current mask before a manual switch',()=>{
@@ -478,4 +478,38 @@ test('desktop copy can span 34rem and optional lists fit their actual column wid
   assert.match(layout,/text-wrap:balance/);
   assert.match(layout,/padding-inline-start:1\.5rem/);
   assert.doesNotMatch(layout,/nowrap|font-size|@media\(max-width/);
+});
+
+test('GSAP copy beats are start 150ms farther apart without extending the panel fold',()=>{
+  for(const phone of [false,true])for(const movement of [1,-1]){
+    const calls=[],handlers={};
+    let reverted=0,delay;
+    const gsap={timeline(opts){delay=opts.delay;return {
+      fromTo:(elements,from,to,at)=>calls.push({elements,from,to,at}),
+      eventCallback:(event,fn)=>handlers[event]=fn,
+      revert:()=>reverted++
+    };}};
+    const body={querySelectorAll:s=>[s]};
+    const lead=phone?150:90;
+    const restore=revealServiceCopy(gsap,body,{movement,lead,phone});
+    const labels=calls.map(x=>x.elements[0]);
+    assert.deepEqual(movement>0?labels:labels.reverse(),[
+      '.service-sprint,.service-package,.service-includes,.service-description',
+      '.service-deliverable','.service-individual,.service-individual-list'
+    ]);
+    const gap=phone ? .255 : .225;
+    assert.deepEqual(calls.map(x=>x.at),[0,gap,2*gap]);
+    assert.equal(delay,lead/1000);
+    assert.ok(calls.at(-1).at+calls.at(-1).to.duration>(phone?PHONE_OPEN_MS:DESKTOP_FOLD_MS)/1000);
+    assert.ok(calls.every(x=>x.from.y===movement*10&&x.to.y===0&&x.to.immediateRender));
+    handlers.onComplete();
+    restore();
+    assert.equal(reverted,1);
+  }
+  assert.equal(revealServiceCopy(null,{}),null);
+});
+
+test('production passes the existing GSAP instance into Services',()=>{
+  const app=readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
+  assert.match(app,/mountServices\(services,\{\s*motion,gsap,reduced:/);
 });

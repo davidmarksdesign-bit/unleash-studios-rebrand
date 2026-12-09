@@ -310,3 +310,22 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   .service-note[aria-hidden="false"]{transition-delay:0s}
   .services[data-phone-still="true"] .service-note{transition:none}
 }
+
+/* Desktop Services typography and open-only breathing room. */
+@media(min-width:651px){
+  .services-head h2{font-size:clamp(2rem,2.7vw,2.25rem)}
+  .services-head p{font-size:1rem}
+  .services-index,.service-media figcaption{font-size:.75rem}
+  .service-line button{font-size:clamp(1.9rem,4vw,3.75rem)}
+  .service-outcome,.service-note .service-deliverable{font-size:1.125rem;line-height:1.45}
+  .service-note .service-description{font-size:1.0625rem;line-height:1.55}
+  .service-package{font-size:clamp(1.625rem,2.05vw,1.75rem)}
+  .service-note .service-includes{font-size:1rem}
+  .service-note .service-sprint,.service-note .service-includes span,.service-note .service-deliverable span{font-size:.75rem}
+  .service-note .service-individual{font-size:1rem;font-weight:650}
+  .service-individual-list{font-size:1rem;font-weight:400;line-height:1.6;gap:.25rem 1rem;margin-top:.625rem}
+  .service-note-body::after{content:"";display:block;height:clamp(1.5rem,4vh,2.5rem)}
+}
+@media(min-width:1024px){
+  .service-line button{font-size:clamp(3rem,4.3vw,3.75rem)}
+}

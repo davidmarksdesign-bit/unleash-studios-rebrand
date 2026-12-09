@@ -474,3 +474,14 @@ test('desktop keeps the midpoint cue but waits for eased layout to settle before
     for(const [key,value] of originals)if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key];
   }
 });
+
+test('desktop type distinguishes the package copy from the optional list without spacing closed rows',()=>{
+  const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
+  const type=css.split('/* Desktop Services typography')[1];
+  assert.match(type,/@media\(min-width:651px\)/);
+  assert.match(type,/service-description\{font-size:1\.0625rem;line-height:1\.55/);
+  assert.match(type,/service-individual-list\{font-size:1rem;font-weight:400;line-height:1\.6/);
+  assert.match(type,/service-note-body::after\{content:"";display:block;height:clamp\(1\.5rem,4vh,2\.5rem\)/);
+  assert.match(type,/clamp\(3rem,4\.3vw,3\.75rem\)/);
+  assert.doesNotMatch(type,/max-width:650px|min-height|grid-template-rows|\.service-line\s*\{/);
+});

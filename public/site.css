@@ -87,11 +87,11 @@ html{scroll-padding-top:74px}
 .mast .nav-frame{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:0;width:100%;font-size:max(16.52px,1.6667vw);line-height:1.2;font-weight:400}
 .nav-links{display:flex;align-items:center;gap:max(28px,3.3333vw)}
 .nav-links a,.nav-cta,.nav-brand{min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
-.nav-brand{justify-content:center;width:44px;color:var(--pine)}
+.nav-brand{justify-content:center;width:44px;color:var(--clay)}
 .nav-cta{justify-self:end;text-decoration:underline;text-underline-offset:.14em;text-decoration-thickness:.085em}
 .nav-links a:hover,.nav-cta:hover{opacity:.72}
-@media(prefers-reduced-motion:no-preference){.nav-brand svg{transition:transform .25s ease}}
-@media(hover:hover) and (prefers-reduced-motion:no-preference){.nav-brand:hover svg{transform:rotate(35deg)}}
+@media(prefers-reduced-motion:no-preference){.nav-brand svg{transition:opacity .25s ease}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.nav-brand:hover svg{opacity:.75}}
 .hero .motion:not([hidden]){position:absolute;z-index:4;bottom:16px;right:max(14px,2vw);display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--ink)}
 .motion .play-icon,.motion[aria-pressed="true"] .pause-icon{display:none}
 .motion[aria-pressed="true"] .play-icon{display:block}

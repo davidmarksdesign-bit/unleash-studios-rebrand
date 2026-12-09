@@ -23,13 +23,15 @@ test('all three disclosures have matching notes and media above the iMac',()=>{
 
 test('each service offers a package and an individual-service list in its reveal',()=>{
   const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
-  assert.match(html,/Book a package or choose individual services\./);
+  assert.match(html,/Book a sprint or choose individual services\./);
   const offers=[...html.matchAll(/<div class="service-note" id="service-(\w+)" aria-hidden="true">([\s\S]*?)<\/div>/g)];
   assert.deepEqual(offers.map(offer=>offer[1]),['strategy','design','development']);
   for(const [,id,details] of offers){
     assert.match(details,/<p class="service-package">[^<]+<\/p>/,id);
     assert.match(details,/<p class="service-description">[^<]+<\/p>/,id);
-    assert.match(details,/<strong>À la carte:<\/strong> [^<]+ · [^<]+ · [^<]+<\/p>/,id);
+    assert.match(details,/<p class="service-sprint">[^<]+<\/p>\s*<p class="service-package">/,id);
+    assert.match(details,/<ul class="service-individual-list"/,id);
+    assert.equal([...details.matchAll(/<li>/g)].length,{strategy:8,design:9,development:10}[id]);
   }
 });
 
@@ -41,8 +43,8 @@ test('package scopes visibly stack from strategy through the full build',()=>{
   assert.doesNotMatch(strategyNote,/service-includes/);
   const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
   assert.match(css,/\.service-line:not\(:last-child\)\{min-height:calc\(var\(--service-row-min\) \+ 3rem\)/);
-  assert.match(html,/<p class="service-package">Full Website Build<\/p>/);
-  assert.match(html,/À la carte:<\/strong> Build from supplied designs/);
+  assert.match(html,/<p class="service-package">Zero to One<\/p>/);
+  assert.match(html,/<li>Website build from supplied designs<\/li>/);
 });
 
 test('each service has a separate Clay deliverable at body size',()=>{
@@ -51,7 +53,13 @@ test('each service has a separate Clay deliverable at body size',()=>{
   const claims=[...html.matchAll(/<p class="service-deliverable"><span>You get<\/span> ([^<]+)<\/p>/g)].map(([,s])=>s);
   assert.equal(claims.length,3);
   assert.match(claims[0],/prioritized plan.*whether to rebuild/);
-  assert.match(claims[1],/clickable Figma prototype/);
+  assert.match(claims[1],/Conversion-focused UX, responsive page designs, and a clickable prototype ready for development/);
   assert.match(claims[2],/live, tested website/);
   assert.match(css,/\.service-note \.service-deliverable\{[^}]*color:var\(--clay\)[^}]*font-size:inherit/);
+});
+
+test('approved sprint names and proposed timelines are stated together',()=>{
+  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+  const pairs=[...html.matchAll(/<p class="service-sprint">([^<]+)<\/p>\s*<p class="service-package">([^<]+)<\/p>/g)].map(([,a,b])=>[a,b]);
+  assert.deepEqual(pairs,[['Strategy Sprint · 1 week','Digital Triage'],['Design Sprint · 2–3 weeks','Brand to Prototype'],['Full Website Sprint · 4–6 weeks','Zero to One']]);
 });

@@ -48,17 +48,17 @@ test('portable geometry keeps its detail within the model download budget', () =
   }
 });
 
-test('brand metadata uses static, absolute share URLs and the Passage favicon', () => {
+test('brand metadata uses static, absolute share URLs and the peach arch favicon', () => {
   const head = read('index.html').split('</head>')[0];
-  assert.match(head, /<title>Unleash Studios<\/title>/);
+  assert.match(head, /<title>Unleash Studios \| Web Design &amp; Development<\/title>/);
   assert.doesNotMatch(head, /iMac Hero Prototype/);
-  assert.match(head, /property="og:title" content="Unleash Studios"/);
+  assert.match(head, /property="og:title" content="Unleash Studios \| Web Design &amp; Development"/);
   assert.match(head, /property="og:url" content="https:\/\/unleashstudios.dev\/"/);
   const [,card] = head.match(/property="og:image" content="https:\/\/unleashstudios.dev\/(assets\/[^"]+)"/);
   assert.equal(readFileSync(resolve(root, card)).toString('ascii', 8, 12), 'WEBP');
-  for(const file of ['favicon.ico','favicon.svg','apple-touch-icon.png']){
+  for(const file of ['favicon.ico','favicon-peach.png','apple-touch-icon.png']){
     assert.ok(head.includes(`href="${file}"`));
     assert.ok(existsSync(resolve(root, file)));
   }
-  assert.match(read('favicon.svg'),/Passage mark/);
+  assert.equal(readFileSync(resolve(root, 'favicon-peach.png')).toString('hex', 0, 8), '89504e470d0a1a0a');
 });

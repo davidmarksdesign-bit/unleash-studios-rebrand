@@ -24,7 +24,9 @@ const thumb=modes.has('thumb');
 const motion=(!thumb&&!reduced.matches)
   ?mountMarquees({hero,word,projects,button:pauseButton})
   :null;
-mountServices(document.querySelector('.services'),{motion,reduced:reduced.matches||thumb});
+mountServices(document.querySelector('.services'),{
+  motion,reduced:reduced.matches||thumb,onLayoutChange:()=>ScrollTrigger.refresh()
+});
 reduced.addEventListener('change',()=>location.reload());
 
 if (reduced.matches && !thumb) {

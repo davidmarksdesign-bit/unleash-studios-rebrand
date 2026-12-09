@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {serviceInFocus} from '../src/services.mjs';
+import {serviceInFocus,mountServices} from '../src/services.mjs';
 import {readFileSync} from 'node:fs';
 test('service zones open and close in both scroll directions',()=>{
   const rows=[{top:100,bottom:214},{top:214,bottom:328},{top:328,bottom:442}];
@@ -84,4 +84,54 @@ test('all service headings use the nav’s synchronized Clay sweep',()=>{
   assert.match(css,/\.service-line button \.service-label\{[\s\S]*?background-position:100% 0,100% 100%/);
   assert.match(css,/button:hover \.service-label\{background-position:0 0,0 100%/);
   assert.match(css,/\.service-label\{transition:background-position \.32s cubic-bezier\(\.25,\.65,\.35,1\)/);
+});
+
+test('on phones services are manual, with content collapsed in a single column',()=>{
+  const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
+  const js=readFileSync(new URL('../src/services.mjs',import.meta.url),'utf8');
+  assert.match(js,/mobile=matchMedia\('\(max-width: 650px\)'\)/);
+  assert.match(js,/if\(!isAutomatic\(\)\|\|motion\?\.paused\)return/);
+  assert.match(css,/\.service-note\[aria-hidden="true"\]\{display:none\}/);
+  assert.match(css,/\.service-line,\.service-line:not\(:last-child\)\{\s*display:flex;flex-direction:column/);
+  assert.match(css,/\.service-media\{display:none;order:1;height:auto;width:100%/);
+  assert.match(css,/\.service-note \.service-individual,\.service-individual-list\{order:2\}/);
+});
+
+test('phone taps open one service and scrolling does not change the selection',()=>{
+  const originals=new Map();
+  const inject=(name,value)=>{originals.set(name,Object.getOwnPropertyDescriptor(globalThis,name));Object.defineProperty(globalThis,name,{configurable:true,writable:true,value});};
+  const tasks=[], handlers={};
+  inject('matchMedia',()=>({matches:true,addEventListener(){}}));
+  inject('addEventListener',(name,fn)=>handlers[name]=fn);
+  inject('requestAnimationFrame',fn=>tasks.push(fn));
+  inject('window',{scrollBy(){}});
+  const restore=()=>{for(const [name,descriptor] of originals){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];}};
+  const createPart=attrs=>({
+    attrs:{...attrs},handlers:{},
+    setAttribute(k,v){this.attrs[k]=v;},
+    addEventListener(k,v){this.handlers[k]=v;},
+    getBoundingClientRect(){return {top:20};}
+  });
+  const rows=['strategy','design','development'].map(service=>{
+    const button=createPart({'aria-expanded':'false'}), note=createPart({'aria-hidden':'true'});
+    return {dataset:{service},button,note,querySelector:s=>s==='button'?button:note};
+  });
+  const section={...createPart({}),dataset:{active:'none'},querySelectorAll:()=>rows};
+  let reflows=0;
+  try{
+    mountServices(section,{onLayoutChange:()=>reflows++});
+    const run=()=>{while(tasks.length)tasks.shift()();};
+    run();
+    assert.equal(section.dataset.active,'none');
+    rows[0].button.handlers.click();run();
+    handlers.scroll();run();
+    assert.equal(section.dataset.active,'strategy');
+    rows[2].button.handlers.click();run();
+    assert.equal(section.dataset.active,'development');
+    assert.deepEqual(rows.map(r=>r.button.attrs['aria-expanded']),['false','false','true']);
+    assert.deepEqual(rows.map(r=>r.note.attrs['aria-hidden']),['true','true','false']);
+    rows[2].button.handlers.click();run();
+    assert.equal(section.dataset.active,'none');
+    assert.equal(reflows,3);
+  }finally{restore();}
 });

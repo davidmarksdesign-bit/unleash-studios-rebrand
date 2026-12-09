@@ -2,6 +2,7 @@
 // until the gesture settles so viewport anchoring cannot fight momentum.
 export const PHONE_SETTLE_MS=110;
 const PHONE_FORWARD_SETTLE_MS=78;
+export const PHONE_OPEN_MS=460, PHONE_CLOSE_MS=370;
 const PHONE_SCROLL_DEADBAND=12;
 
 export function serviceInFocus(rows,y) {
@@ -30,6 +31,18 @@ export function forwardHeadingAnchor(top,height){
   return top<height*.29?height*.34:top;
 }
 
+function ease(progress){
+  const t=Math.max(0,Math.min(1,progress));
+  return t*t*(3-2*t);
+}
+
+export function phoneFoldAt(ms,openHeight,closeHeight){
+  return {
+    open:openHeight*ease(ms/PHONE_OPEN_MS),
+    close:closeHeight*(1-ease(ms/PHONE_CLOSE_MS))
+  };
+}
+
 export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{}}={}) {
   if(!section)return;
   const mobile=matchMedia('(max-width: 650px)');
@@ -38,32 +51,8 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   const notes=rows.map(row=>row.querySelector('.service-note'));
   const media=rows.map(row=>row.querySelector('.service-media'));
   let active=-1,zone=-1,paint=0,override=false,held=-1;
-  let timer=0,touching=false,settledY=window.scrollY,forwardPaint=0,pendingForward=-1,outgoing=null;
-  const clearOutgoing=()=>{outgoing?.remove();outgoing=null;};
-  const makeOutgoing=(index,headingTop)=>{
-    if(index<0||reduced||motion?.paused||typeof document==='undefined')return;
-    const body=notes[index].querySelector?.('.service-note-body');
-    if(!body)return;
-    const rect=body.getBoundingClientRect();
-    const top=Math.max(0,rect.top),end=Math.min(innerHeight,rect.bottom,headingTop-6);
-    if(end-top<24)return;
-    clearOutgoing();
-    const frame=document.createElement('div'),content=document.createElement('div');
-    frame.className='service-exit';
-    frame.setAttribute('aria-hidden','true');
-    frame.inert=true;
-    Object.assign(frame.style,{top:top+'px',left:rect.left+'px',width:rect.width+'px',height:(end-top)+'px'});
-    content.className='service-note service-exit-content';
-    content.style.top=(rect.top-top)+'px';
-    const visual=body.cloneNode(true);
-    visual.removeAttribute('id');
-    visual.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
-    content.append(visual);frame.append(content);document.body.append(frame);
-    outgoing=frame;
-    frame.addEventListener('animationend',event=>{
-      if(event.target===frame&&outgoing===frame)clearOutgoing();
-    });
-  };
+  let timer=0,touching=false,settledY=window.scrollY,forwardPaint=0,pendingForward=-1;
+  let fold=null,foldFrame=0;
   const placeMedia=()=>{
     rows.forEach((row,i)=>{
       if(!media[i])return;
@@ -94,9 +83,87 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     settledY=window.scrollY;
     requestAnimationFrame(onLayoutChange);
   };
+  const clearFold=()=>{
+    if(!fold)return;
+    if(foldFrame)cancelAnimationFrame(foldFrame);
+    foldFrame=0;
+    for(const note of [fold.incoming,fold.outgoing]){
+      if(!note)continue;
+      delete note.dataset.phoneFold;
+      note.style.height='';
+    }
+    fold=null;
+  };
+  const pauseFold=()=>{
+    if(!fold)return;
+    if(foldFrame)cancelAnimationFrame(foldFrame);
+    foldFrame=0;
+    fold.started=null;
+    fold.originY=window.scrollY;
+    fold.originClose=fold.visibleClose;
+    // The new gesture sets its own reading position.
+    fold.anchorDelta=0;
+  };
+  const tickFold=time=>{
+    foldFrame=0;
+    const f=fold;
+    if(!f||touching)return;
+    if(f.started===null)f.started=time-f.elapsed;
+    f.elapsed=time-f.started;
+    const {open,close}=phoneFoldAt(f.elapsed,f.openHeight,f.closeHeight);
+    f.incoming.style.height=open.toFixed(2)+'px';
+    if(f.outgoing)f.outgoing.style.height=close.toFixed(2)+'px';
+    f.visibleClose=close;
+    // Only closing content above the next heading affects its position.
+    // Move the reading anchor by precisely the height removed this frame.
+    const target=f.originY+close-f.originClose+f.anchorDelta*ease(f.elapsed/PHONE_OPEN_MS);
+    if(Math.abs(window.scrollY-target)>1){
+      f.expectedY=target;
+      window.scrollTo({top:target,behavior:'instant'});
+    }
+    f.expectedY=window.scrollY;
+    if(f.elapsed<PHONE_OPEN_MS)foldFrame=requestAnimationFrame(tickFold);
+    else{
+      clearFold();
+      settledY=window.scrollY;
+      requestAnimationFrame(onLayoutChange);
+    }
+  };
+  const smoothForward=(index,top,anchor)=>{
+    const incoming=notes[index],outgoing=notes[active];
+    const body=incoming.querySelector?.('.service-note-body');
+    if(!body||reduced||motion?.paused)return false;
+    const closeHeight=outgoing?.getBoundingClientRect().height??0;
+    if(outgoing){
+      outgoing.dataset.phoneFold='closing';
+      outgoing.style.height=closeHeight+'px';
+    }
+    incoming.dataset.phoneFold='opening';
+    incoming.style.height='0px';
+    setActive(index);
+    const openHeight=body.scrollHeight;
+    if(!openHeight){
+      for(const note of [incoming,outgoing]){
+        if(note){delete note.dataset.phoneFold;note.style.height='';}
+      }
+      return false;
+    }
+    fold={incoming,outgoing,openHeight,closeHeight,visibleClose:closeHeight,originClose:closeHeight,
+      originY:window.scrollY,expectedY:window.scrollY,anchorDelta:top-anchor,elapsed:0,started:null};
+    foldFrame=requestAnimationFrame(tickFold);
+    return true;
+  };
   const settlePhone=(initial=false)=>{
     timer=0;
     if(!mobile.matches||reduced||touching||motion?.paused)return;
+    if(fold){
+      if(!foldFrame){
+        fold.originY=fold.expectedY=window.scrollY;
+        fold.originClose=fold.visibleClose;
+        foldFrame=requestAnimationFrame(tickFold);
+      }
+      return;
+    }
     const delta=window.scrollY-settledY;
     if(!initial&&Math.abs(delta)<PHONE_SCROLL_DEADBAND)return;
     settledY=window.scrollY;
@@ -116,7 +183,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       section.dataset.phoneForward=String(direction>0);
       if(direction>0){
         anchor=forwardHeadingAnchor(top,innerHeight);
-        makeOutgoing(active,Math.min(top,anchor));
+        if(smoothForward(next,top,anchor))return;
       }
       phoneSwap(next,()=>heading.getBoundingClientRect().top,anchor);
       return;
@@ -152,17 +219,23 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   };
   const scroll=()=>{
     if(!mobile.matches){queue();return;}
-    if(Math.abs(window.scrollY-settledY)>3)clearOutgoing();
+    if(fold){
+      if(Math.abs(window.scrollY-fold.expectedY)>3){
+        pauseFold();waitForQuiet();
+      }
+      return;
+    }
     if(!forwardPaint)forwardPaint=requestAnimationFrame(scanForward);
     waitForQuiet();
   };
   buttons.forEach((button,i)=>{
     button.addEventListener('click',()=>{
       if(mobile.matches){
-        held=i;pendingForward=-1;clearOutgoing();
+        held=i;pendingForward=-1;
         section.dataset.phoneForward='false';
-        const measure=()=>button.getBoundingClientRect().top;
-        phoneSwap(active===i?-1:i,measure,measure());
+        const measure=()=>button.getBoundingClientRect().top,top=measure();
+        clearFold();
+        phoneSwap(active===i?-1:i,measure,top);
         return;
       }
       if(!reduced)zone=serviceInFocus(rows.map(row=>row.getBoundingClientRect()),innerHeight*.57);
@@ -173,14 +246,15 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   section.addEventListener('keydown',event=>{
     if(event.key!=='Escape'||active<0)return;
     if(mobile.matches){
-      held=active;pendingForward=-1;clearOutgoing();
-      const button=buttons[active],measure=()=>button.getBoundingClientRect().top;
-      phoneSwap(-1,measure,measure());
+      held=active;pendingForward=-1;
+      const button=buttons[active],measure=()=>button.getBoundingClientRect().top,top=measure();
+      clearFold();
+      phoneSwap(-1,measure,top);
     }else{override=true;setActive(-1);}
   });
   const reset=()=>{
     clearTimeout(timer);timer=0;zone=-1;held=-1;pendingForward=-1;override=false;touching=false;
-    clearOutgoing();
+    clearFold();
     settledY=window.scrollY;
     if(!reduced){
       if(mobile.matches)requestAnimationFrame(()=>settlePhone(true));
@@ -196,7 +270,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     addEventListener('resize',()=>{if(!mobile.matches)queue();});
     addEventListener('touchstart',()=>{
       if(!mobile.matches)return;
-      touching=true;pendingForward=-1;clearOutgoing();clearTimeout(timer);timer=0;
+      touching=true;pendingForward=-1;pauseFold();clearTimeout(timer);timer=0;
     },{passive:true});
     const release=event=>{
       if(!mobile.matches||event.touches.length)return;
@@ -208,7 +282,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     motion?.subscribe(paused=>{
       section.dataset.phoneStill=String(paused);
       if(!paused)reset();
-      else{clearTimeout(timer);timer=0;}
+      else{clearTimeout(timer);timer=0;clearFold();requestAnimationFrame(onLayoutChange);}
     });
     reset();
   }

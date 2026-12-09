@@ -259,28 +259,20 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
     animation:phone-service-slide .29s cubic-bezier(.23,.74,.28,1) both
   }
 }
+@media(max-width:650px){
+  .service-note[data-phone-fold]{
+    grid-template-rows:1fr;overflow:hidden;visibility:visible;
+    opacity:1;transform:none;transition:none
+  }
+  .service-note[data-phone-fold="closing"] .service-media{display:block}
+  .service-note[data-phone-fold="closing"] .service-media figure{
+    opacity:1;visibility:visible;transform:none;clip-path:none;transition:none
+  }
+}
 @media(max-width:650px) and (prefers-reduced-motion:no-preference){
-  .services[data-phone-forward="true"]:not([data-phone-still="true"]) .service-note[aria-hidden="false"] .service-note-body{
-    animation:phone-service-slide-down .38s cubic-bezier(.2,.65,.28,1) both
+  .services[data-phone-forward="true"] .service-note[aria-hidden="false"] .service-note-body{
+    animation:none
   }
-  .service-exit{
-    position:fixed;z-index:5;overflow:hidden;pointer-events:none;
-    animation:phone-service-slide-closed .28s cubic-bezier(.38,0,.35,1) both
-  }
-  .service-exit .service-exit-content{
-    position:absolute;display:block;width:100%;max-width:none;margin:0;
-    opacity:1;visibility:visible;transform:none;transition:none;background:var(--chalk)
-  }
-  .service-exit .service-media{display:block}
-  .service-exit .service-media figure{opacity:1;visibility:visible;transform:none;clip-path:none;transition:none}
-}
-@keyframes phone-service-slide-down{
-  from{clip-path:inset(0 0 100% 0);transform:translateY(-12px)}
-  to{clip-path:inset(0);transform:none}
-}
-@keyframes phone-service-slide-closed{
-  from{clip-path:inset(0);opacity:1;transform:none}
-  to{clip-path:inset(0 0 100% 0);opacity:.55;transform:translateY(-10px)}
 }
 @keyframes phone-service-slide{
   from{opacity:.45;transform:translateY(-13px)}

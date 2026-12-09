@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {serviceInFocus,phoneNextService,forwardHeadingAnchor,mountServices} from '../src/services.mjs';
+import {serviceInFocus,phoneNextService,forwardHeadingAnchor,phoneFoldAt,PHONE_CLOSE_MS,PHONE_OPEN_MS,mountServices} from '../src/services.mjs';
 import {readFileSync} from 'node:fs';
 test('service zones open and close in both scroll directions',()=>{
   const rows=[{top:100,bottom:214},{top:214,bottom:328},{top:328,bottom:442}];
@@ -91,20 +91,21 @@ test('phone details give up their space on close and slide visually without anim
   const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
   assert.match(css,/\.service-note\[aria-hidden="false"\]\{grid-template-rows:1fr\}/);
   assert.match(css,/grid-template-rows:0fr/);
-  assert.match(css,/animation:phone-service-slide-down/);
-  assert.match(css,/animation:phone-service-slide-closed/);
+  assert.match(css,/\.service-note\[data-phone-fold\]\{[\s\S]*?overflow:hidden/);
   assert.doesNotMatch(css,/transition:grid-template-rows|data-phone-flow/);
 });
 
-function phoneHarness({reduced=false}={},check){
+function phoneHarness({reduced=false,animated=false}={},check){
   const originals=new Map();
   const inject=(name,value)=>{originals.set(name,Object.getOwnPropertyDescriptor(globalThis,name));Object.defineProperty(globalThis,name,{configurable:true,writable:true,value});};
-  const frames=[],listeners={},timers=new Map(),offsets=[];
+  const frames=[],listeners={},timers=new Map(),offsets=[],canceled=new Set();
+  let now=0;
   let y=0,id=0,refreshes=0;
   inject('innerHeight',800);
   inject('matchMedia',()=>({matches:true,addEventListener(){}}));
   inject('addEventListener',(name,fn)=>listeners[name]=fn);
-  inject('requestAnimationFrame',fn=>frames.push(fn));
+  inject('requestAnimationFrame',fn=>{frames.push({id:++id,fn});return id;});
+  inject('cancelAnimationFrame',id=>canceled.add(id));
   inject('setTimeout',fn=>{timers.set(++id,fn);return id;});
   inject('clearTimeout',key=>timers.delete(key));
   inject('window',{get scrollY(){return y;},scrollTo({top}){
@@ -112,23 +113,32 @@ function phoneHarness({reduced=false}={},check){
   }});
   const part=()=>({attrs:{},handlers:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,v){this.handlers[k]=v;}});
   const rows=['strategy','design','development'].map((service,i)=>{
-    const button=part(),note=part();
-    const isOpen=row=>row.button.attrs['aria-expanded']==='true';
+    const button=part(),note={...part(),style:{},dataset:{}};
+    const height=row=>row.note.style.height?Number.parseFloat(row.note.style.height)
+      :row.button.attrs['aria-expanded']==='true'?700:0;
+    if(animated){
+      note.querySelector=()=>({scrollHeight:700});
+      note.getBoundingClientRect=()=>({height:height(rows[i])});
+    }
     const getBoundingClientRect=()=>{
-      const top=650+i*132-y+rows.slice(0,i).filter(isOpen).length*700;
-      return {top,bottom:top+132+(isOpen(rows[i])?700:0)};
+      const top=650+i*132-y+rows.slice(0,i).reduce((sum,row)=>sum+height(row),0);
+      return {top,bottom:top+132+height(rows[i])};
     };
     button.getBoundingClientRect=()=>{const {top}=getBoundingClientRect();return {top,bottom:top+44};};
     return {dataset:{service},button,note,getBoundingClientRect,querySelector:s=>s==='button'?button:s==='.service-note'?note:null};
   });
   const section={...part(),dataset:{},querySelectorAll:()=>rows};
-  const paint=()=>{while(frames.length)frames.shift()();};
+  const frame=(ms=16)=>{
+    now+=ms;
+    for(const entry of frames.splice(0))if(!canceled.has(entry.id))entry.fn(now);
+  };
+  const paint=()=>{if(animated){frame();return;}while(frames.length)frame();};
   const settle=()=>{for(const [id,fn] of [...timers]){if(timers.delete(id))fn();}paint();};
   const scroll=(n,quiet=true)=>{y=n;listeners.scroll?.();paint();if(quiet)settle();};
   try{
     mountServices(section,{reduced,onLayoutChange:()=>refreshes++});
     paint();
-    check({section,rows,scroll,settle,offsets,y:()=>y,timerCount:()=>timers.size,getRefreshes:()=>refreshes,
+    check({section,rows,scroll,settle,frame,offsets,y:()=>y,timerCount:()=>timers.size,getRefreshes:()=>refreshes,
       touch:()=>listeners.touchstart?.(), release:()=>listeners.touchend?.({touches:[]}),
       tap:i=>{rows[i].button.handlers.click();paint();}});
   }finally{
@@ -206,10 +216,45 @@ test('forward handoff catches Design and Development even if the swipe ends abov
   assert.equal(forwardHeadingAnchor(92,800),272);
 });
 
-test('the exit visual is inert, clipped, and outside layout',()=>{
-  const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
-  const js=readFileSync(new URL('../src/services.mjs',import.meta.url),'utf8');
-  assert.match(css,/\.service-exit\{\s*position:fixed;[^}]*pointer-events:none/);
-  assert.match(js,/frame\.setAttribute\('aria-hidden','true'\)/);
-  assert.match(js,/frame\.inert=true/);
+test('the height curves ease in and out, and the previous panel reaches zero first',()=>{
+  assert.deepEqual(phoneFoldAt(0,700,700),{open:0,close:700});
+  const before=phoneFoldAt(20,700,700),later=phoneFoldAt(40,700,700);
+  assert.ok(before.open<later.open-before.open);
+  const handoff=phoneFoldAt(PHONE_CLOSE_MS,700,700);
+  assert.equal(handoff.close,0);
+  assert.ok(handoff.open>600&&handoff.open<700);
+  assert.deepEqual(phoneFoldAt(PHONE_OPEN_MS,700,700),{open:700,close:0});
+});
+
+test('the actual downward fold eases both heights while holding the incoming heading',()=>{
+  phoneHarness({animated:true},({section,rows,scroll,frame,getRefreshes})=>{
+    scroll(210);frame(PHONE_OPEN_MS);frame();
+    assert.equal(section.dataset.active,'strategy');
+    scroll(1002);
+    assert.equal(rows[0].note.style.height,'700.00px');
+    assert.equal(rows[1].note.style.height,'0.00px');
+    frame(150);
+    assert.ok(parseFloat(rows[0].note.style.height)<700);
+    assert.ok(parseFloat(rows[1].note.style.height)>0);
+    assert.ok(Math.abs(rows[1].button.getBoundingClientRect().top-480)<1.2);
+    frame(400);frame();
+    assert.equal(rows[0].note.style.height,'');
+    assert.equal(rows[1].note.style.height,'');
+    assert.deepEqual(rows.map(row=>row.note.attrs['aria-hidden']),['true','false','true']);
+    assert.ok(Math.abs(rows[1].button.getBoundingClientRect().top-480)<1.2);
+    assert.equal(getRefreshes(),2);
+  });
+});
+
+test('touching again freezes an in-progress fold until the next swipe settles',()=>{
+  phoneHarness({animated:true},({rows,scroll,touch,release,settle,frame,offsets})=>{
+    scroll(210);frame(PHONE_OPEN_MS);frame();
+    scroll(1002);frame(100);
+    const height=rows[0].note.style.height, count=offsets.length;
+    touch();scroll(930,false);frame(500);
+    assert.equal(rows[0].note.style.height,height);
+    assert.equal(offsets.length,count);
+    release();settle();frame(PHONE_OPEN_MS);
+    assert.equal(rows[0].note.style.height,'');
+  });
 });

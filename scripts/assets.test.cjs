@@ -26,3 +26,24 @@ test('both bundled models are complete GLB 2.0 files', () => {
   }
   assert(readdirSync(resolve(root,'assets')).length>=7);
 });
+
+test('center and marquee use drawn asterisks rather than an emoji or arch image', () => {
+  const html = read('index.html');
+  assert.match(html, /class="nav-brand"[^>]*><svg/);
+  assert.equal((html.match(/class="word-tile"[^>]*>[^<]*<span><svg/g) ?? []).length, 3);
+  assert.doesNotMatch(html, /✳|nav-arch/);
+});
+
+test('portable geometry keeps its detail within the model download budget', () => {
+  for (const [file,triangleCount,maxBytes] of [
+    ['imac.glb',100924,675000],['logo.glb',6456,65000]
+  ]) {
+    const glb = readFileSync(resolve(root,'assets',file));
+    assert.ok(glb.length < maxBytes, file);
+    const schema = JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
+    assert.ok(schema.extensionsUsed.includes('EXT_meshopt_compression'),file);
+    const triangles = schema.meshes.flatMap(mesh=>mesh.primitives)
+      .reduce((total,p)=>total+schema.accessors[p.indices].count/3,0);
+    assert.equal(triangles,triangleCount,file);
+  }
+});

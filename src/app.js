@@ -1,9 +1,11 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { mountMarquees } from './marquee.mjs';
+import { renderRatio, SCROLL_SETTLE_MS } from './render-quality.mjs';
 gsap.registerPlugin(ScrollTrigger);
 
 const model=document.getElementById('model');
@@ -34,13 +36,17 @@ else start().catch(error=>{
 });
 
 async function start(){
+  const phone=matchMedia('(max-width: 650px), (hover: none) and (pointer: coarse)');
+  const isMobile=()=>phone.matches;
   const canvas=document.createElement('canvas');
   const context=canvas.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:thumb});
   if(!context) throw new Error('WebGL 2 unavailable');
   model.append(canvas);
   const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:thumb});
   renderer.setClearColor(0,0);
-  renderer.transmissionResolutionScale=.5;
+  renderer.transmissionResolutionScale=isMobile()?.4:.5;
+  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const [body,logo]=await Promise.all([loader.loadAsync('assets/imac.glb'),loader.loadAsync('assets/logo.glb')]);
   renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.12;
   const scene=new T.Scene();
@@ -61,8 +67,6 @@ async function start(){
   const screenKey=new T.DirectionalLight(0xc9ffdc,2.5);screenKey.position.set(2,2,3);logoScene.add(screenKey);
   const rt=new T.WebGLRenderTarget(512,360,{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
   const logoPivot=new T.Group();logoScene.add(logoPivot);
-  const loader=new GLTFLoader();
-  const [body,logo]=await Promise.all([loader.loadAsync('assets/imac.glb'),loader.loadAsync('assets/logo.glb')]);
   mac.add(body.scene);
   logoPivot.add(logo.scene);
   logoPivot.scale.setScalar(.8);
@@ -156,7 +160,8 @@ async function start(){
     finalLift=Math.max(0,Math.min(required,room));
     liftPixels=(onlineHeight-document.querySelector('.mast').offsetHeight)*finalLift/(2*baseDistance*Math.tan(T.MathUtils.degToRad(camera.fov/2)));
   }
-  const narrow=()=>model.clientWidth<651;
+  let stageWidth=1,stageHeight=1,navInset=0;
+  const narrow=()=>stageWidth<651;
   let paused=false, modelVisible=true, last=0, logoTime=0, raf, baseDistance=5;
   let pointer=null, heroTop=0, heroLeft=0;
   const projected=new T.Vector3();
@@ -168,7 +173,7 @@ async function start(){
     let yaw=0,pitch=0;
     if(pointer&&finePointer.matches&&modelVisible){
       projected.copy(aim.position).project(camera);
-      const width=model.clientWidth,height=model.clientHeight;
+      const width=stageWidth,height=stageHeight;
       const centerX=heroLeft+(1+projected.x)*width/2;
       const centerY=heroTop+(1-projected.y)*height/2;
       // Cover the surrounding space, not only the Mac silhouette. The outer band
@@ -191,11 +196,22 @@ async function start(){
     if(yaw===0&&Math.abs(aim.rotation.y)<.0005)aim.rotation.y=0;
     if(pitch===0&&Math.abs(aim.rotation.x)<.0005)aim.rotation.x=0;
   }
+  let scrollAt=-Infinity,renderDpr=0,slow=false,lateFrames=0,frameSamples=0;
+  let lastMotion=false,crtElapsed=Infinity,lastModelProgress=-1;
+  const setResolution=(moving,force=false)=>{
+    const ratio=renderRatio({width:stageWidth,height:stageHeight,dpr:devicePixelRatio,
+      mobile:isMobile(),moving,slow});
+    if(!force&&Math.abs(ratio-renderDpr)<.01)return;
+    renderDpr=ratio;
+    renderer.setDrawingBufferSize(stageWidth,stageHeight,ratio);
+    model.dataset.renderRatio=ratio.toFixed(2);
+  };
   function resize(){
-    let w=model.clientWidth,h=model.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,narrow()?1.35:1.7));
-    renderer.setSize(w,h,false);
-    const inset=document.querySelector('.mast').offsetHeight;
+    const w=stageWidth=Math.max(1,model.clientWidth);
+    const h=stageHeight=Math.max(1,model.clientHeight);
+    const inset=navInset=document.querySelector('.mast').offsetHeight;
+    renderer.transmissionResolutionScale=isMobile()?.4:.5;
+    setResolution(lastMotion,true);
     const opticalHeight=h-inset;
     camera.setViewOffset(w,opticalHeight,0,-inset,w,h);
     const target=Math.max(1.0,(narrow()?1.20:1.43)/Math.max(.4,camera.aspect));
@@ -222,11 +238,11 @@ async function start(){
     const driftY=.115*lift*lift;
     // Camera distance and scale do not change; the Mac follows a shallow arc.
     aim.position.set(driftX,.035+landing+driftY,0);
-    const inset=document.querySelector('.mast').offsetHeight;
-    const fullHeight=Math.max(1,model.clientHeight);
+    const inset=navInset;
+    const fullHeight=stageHeight;
     const pixelsPerUnit=(fullHeight-inset)/(2*baseDistance*Math.tan(T.MathUtils.degToRad(camera.fov/2)));
     const haloY=49+inset/fullHeight*51-(liftPixels*framing.contact+pixelsPerUnit*driftY)/fullHeight*100;
-    const haloX=51+pixelsPerUnit*driftX/Math.max(1,model.clientWidth)*100;
+    const haloX=51+pixelsPerUnit*driftX/stageWidth*100;
     const glow=`${haloX.toFixed(2)}% ${haloY.toFixed(2)}%`;
     if(glow!==glowPosition){model.style.setProperty('--glow-center',glow);glowPosition=glow;}
     camera.updateMatrixWorld();
@@ -236,9 +252,15 @@ async function start(){
     logoTime+=dt;
     logoPivot.rotation.y=thumb?-.18:Math.sin(logoTime*.9)*.67;
     logoPivot.rotation.x=thumb?.08:Math.cos(logoTime*.65)*.13;
-    renderer.setRenderTarget(rt);
-    renderer.render(logoScene,logoCamera);
-    renderer.setRenderTarget(null);
+    crtElapsed+=aimDt;
+    // Give the main scroll-linked render priority. The small CRT scene only
+    // needs to update when visible, at a lower cadence on a phone.
+    if(!isMobile()||thumb||(Math.cos(Math.PI*2*spin)>.06&&crtElapsed>=1/30)){
+      renderer.setRenderTarget(rt);
+      renderer.render(logoScene,logoCamera);
+      renderer.setRenderTarget(null);
+      crtElapsed=0;
+    }
     renderer.render(scene,camera);
     model.dataset.progress=p.toFixed(3);model.dataset.flip=String(mac.rotation.x);
     model.dataset.logoAngle=logoPivot.rotation.y.toFixed(3);
@@ -250,7 +272,24 @@ async function start(){
   }
   function frame(t){
     const dt=last?Math.min((t-last)/1000,.10):0;last=t;
-    if(!paused&&modelVisible&&!document.hidden)render(Math.min(dt,.045),dt);
+    if(!paused&&modelVisible&&!document.hidden){
+      if(isMobile()){
+        const moving=t-scrollAt<SCROLL_SETTLE_MS||Math.abs(lastModelProgress-m.p)>.0005;
+        if(moving!==lastMotion){
+          lastMotion=moving;
+          setResolution(moving);
+          frameSamples=lateFrames=0;
+        }else if(moving&&!slow&&dt>0){
+          lateFrames+=Number(dt>.024);
+          if(++frameSamples>=28){
+            if(lateFrames/frameSamples>.48){slow=true;setResolution(true);}
+            frameSamples=lateFrames=0;
+          }
+        }
+        lastModelProgress=m.p;
+      }
+      render(isMobile()?dt:Math.min(dt,.045),dt);
+    }
     raf=requestAnimationFrame(frame);
   }
   new ResizeObserver(resize).observe(model);
@@ -279,7 +318,15 @@ async function start(){
   addEventListener('dragstart',clearPointer,eventOptions);
   finePointer.addEventListener('change',clearPointer,eventOptions);
   addEventListener('blur',clearPointer,eventOptions);
-  addEventListener('scroll',updateHeroBounds,{passive:true});
+  addEventListener('scroll',()=>{
+    scrollAt=performance.now();
+    updateHeroBounds();
+  },{passive:true,signal:pointerListeners.signal});
+  phone.addEventListener('change',()=>{
+    lastMotion=slow=false;
+    frameSamples=lateFrames=0;
+    resize();
+  },eventOptions);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clearPointer();});
   document.fonts.ready.then(measureLanding);
   const flip=gsap.to(m,{p:1,ease:'none',scrollTrigger:{start:0,end:'max',scrub:.34}});

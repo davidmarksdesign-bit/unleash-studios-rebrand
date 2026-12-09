@@ -92,10 +92,12 @@ test('phone disclosures keep their single-column reading layout',()=>{
   assert.match(js,/mobile=matchMedia\('\(max-width: 650px\)'\)/);
   assert.match(js,/if\(reduced\|\|motion\?\.paused\)return/);
   assert.match(css,/html\{overflow-anchor:none\}/);
-  assert.match(css,/\.service-note\[aria-hidden="true"\]\{display:none\}/);
+  assert.match(css,/\.service-note,\.service-note\[aria-hidden="false"\]\{[\s\S]*?grid-template-rows:0fr/);
+  assert.match(css,/\.service-note\[aria-hidden="false"\]\{grid-template-rows:1fr\}/);
+  assert.match(css,/transition:grid-template-rows \.36s/);
   assert.match(css,/\.service-line,\.service-line:not\(:last-child\)\{\s*display:flex;flex-direction:column/);
-  assert.match(css,/\.service-media\{display:none;order:1;height:auto;width:100%/);
-  assert.match(css,/\.service-note \.service-individual,\.service-individual-list\{order:2\}/);
+  assert.match(css,/\.service-media\{display:none;height:auto;width:100%/);
+  assert.match(js,/body.insertBefore\(media\[i\],body.querySelector\('\.service-individual'\)\)/);
   assert.match(css,/\.service-line:has\(button\[aria-expanded="true"\]\) \.service-media figure\{\s*opacity:1;visibility:visible/);
 });
 
@@ -117,7 +119,7 @@ function phoneHarness({reduced=false}={},check){
       return {top,bottom:top+132+(button.attrs['aria-expanded']==='true'?700:0)};
     };
     button.getBoundingClientRect=()=>{const {top}=getBoundingClientRect();return {top,bottom:top+44};};
-    return {dataset:{service},button,note,getBoundingClientRect,querySelector:s=>s==='button'?button:note};
+    return {dataset:{service},button,note,getBoundingClientRect,querySelector:s=>s==='button'?button:s==='.service-note'?note:null};
   });
   const section={...part({}),dataset:{active:'none'},querySelectorAll:()=>rows};
   const run=()=>{while(tasks.length)tasks.shift()();};
@@ -193,17 +195,25 @@ test('fast mobile scroll catches an incoming heading instead of opening below it
   });
 });
 
-test('reverse scroll from the footer reopens Development, then Design, then Strategy',()=>{
+test('reverse scroll starts earlier, at 42vh, then reopens each previous service',()=>{
   phoneHarness({},({rows,opened,scroll})=>{
     scroll(1800);assert.deepEqual(opened(),[]);
-    scroll(435);assert.deepEqual(opened(),[]);
-    scroll(434);assert.deepEqual(opened(),['development']);
-    assert.equal(rows[2].getBoundingClientRect().top,480);
-    scroll(303);assert.deepEqual(opened(),['development']);
-    scroll(302);assert.deepEqual(opened(),['design']);
-    assert.equal(rows[1].getBoundingClientRect().top,480);
-    scroll(211);assert.deepEqual(opened(),['design']);
-    scroll(210);assert.deepEqual(opened(),['strategy']);
-    assert.equal(rows[0].getBoundingClientRect().top,440);
+    scroll(579);assert.deepEqual(opened(),[]);
+    scroll(578);assert.deepEqual(opened(),['development']);
+    assert.equal(rows[2].getBoundingClientRect().top,336);
+    scroll(447);assert.deepEqual(opened(),['development']);
+    scroll(446);assert.deepEqual(opened(),['design']);
+    assert.equal(rows[1].getBoundingClientRect().top,336);
+    scroll(315);assert.deepEqual(opened(),['design']);
+    scroll(314);assert.deepEqual(opened(),['strategy']);
+    assert.equal(rows[0].getBoundingClientRect().top,336);
+  });
+});
+
+test('a small scroll bounce after opening Design does not reopen Strategy',()=>{
+  phoneHarness({},({opened,scroll})=>{
+    scroll(210);scroll(1002);assert.deepEqual(opened(),['design']);
+    scroll(300);assert.deepEqual(opened(),['design']);
+    scroll(285);assert.deepEqual(opened(),['strategy']);
   });
 });

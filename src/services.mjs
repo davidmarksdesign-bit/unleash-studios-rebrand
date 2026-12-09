@@ -11,7 +11,18 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   const buttons=rows.map(row=>row.querySelector('button'));
   const notes=rows.map(row=>row.querySelector('.service-note'));
   let active=-1,zone=-1,paint=0,override=false,held=-1;
-  let phoneActive=-1,phoneY=null,phoneTops=[];
+  let phoneActive=-1,phoneY=null,phoneTops=[],phoneDrift=0;
+  const media=rows.map(row=>row.querySelector('.service-media'));
+  const placeMedia=()=>{
+    rows.forEach((row,i)=>{
+      if(!media[i])return;
+      if(mobile.matches){
+        const body=notes[i].querySelector('.service-note-body');
+        body.insertBefore(media[i],body.querySelector('.service-individual'));
+      }else row.append(media[i]);
+    });
+  };
+  placeMedia();
   const paintRow=(index,open)=>{
     buttons[index].setAttribute('aria-expanded',String(open));
     notes[index].setAttribute('aria-hidden',String(!open));
@@ -42,8 +53,14 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   };
   const cue=index=>Math.round(innerHeight*(index===0?.55:.60));
   const syncPhone=()=>{
-    const y=window.scrollY;
-    const direction=phoneY===null?1:Math.sign(y-phoneY);
+    // Don't change panels while their headings are moving due to the slide.
+    if(notes[phoneActive]?.getAnimations?.().some(animation=>
+      animation.transitionProperty==='grid-template-rows'&&animation.playState==='running'
+    ))return;
+    const y=window.scrollY,delta=phoneY===null?0:y-phoneY;
+    const direction=phoneY===null?1:Math.sign(delta);
+    if(delta>0)phoneDrift=Math.max(0,phoneDrift)+delta;
+    if(delta<0)phoneDrift=Math.min(0,phoneDrift)+delta;
     if(held>=0&&!inView(rows[held].getBoundingClientRect()))held=-1;
     const heads=buttons.map(button=>button.getBoundingClientRect());
     let next=-1,changed=false;
@@ -53,10 +70,11 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
         // Recover a heading crossed between paint frames during a fast swipe.
         return bottom>0||(phoneActive>=0&&phoneTops[i]>cue(i)&&top>-innerHeight*.5);
       });
-    }else if(held<0&&direction<0){
+    }else if(held<0&&direction<0&&phoneDrift<=-12){
+      const line=Math.round(innerHeight*.42);
       for(let i=(phoneActive<0?heads.length:phoneActive)-1;i>=0;i--){
-        const top=heads[i].top,line=cue(i);
-        if(top>=line&&top<innerHeight*1.2&&phoneTops[i]<line){
+        const top=heads[i].top;
+        if(top>=line&&(top<innerHeight*.68||(top<innerHeight*1.2&&phoneTops[i]<line))){
           next=i;
           break;
         }
@@ -66,7 +84,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       const heading=buttons[next],top=heads[next].top;
       // Keep the reveal in view even if a frame arrives past the heading.
       preserve(()=>heading.getBoundingClientRect().top,()=>setPhone(next),
-        top<0||top>=innerHeight?cue(next):top);
+        top<0||top>=innerHeight?(direction<0?Math.round(innerHeight*.42):cue(next)):top);
       changed=true;
     }else if(phoneActive>=0){
       const row=rows[phoneActive],bounds=row.getBoundingClientRect();
@@ -116,9 +134,17 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       }
     }else if(active>=0){override=true;setActive(-1);}
   });
+  const slideSettled=event=>{
+    if(!mobile.matches||event.propertyName!=='grid-template-rows'||!notes.includes(event.target))return;
+    requestAnimationFrame(onLayoutChange);
+    queue();
+  };
+  section.addEventListener('transitionend',slideSettled);
+  section.addEventListener('transitioncancel',slideSettled);
   mobile.addEventListener('change',()=>{
+    placeMedia();
     setPhone(-1);
-    phoneY=null;phoneTops=[];
+    phoneY=null;phoneTops=[];phoneDrift=0;
     zone=-1;held=-1;override=false;setActive(-1);
     queue();requestAnimationFrame(onLayoutChange);
   });

@@ -187,6 +187,7 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 .service-note{margin-top:6px;font-size:14px;line-height:1.42;font-weight:400;max-width:38ch;opacity:0;transform:translateY(-5px);visibility:hidden;transition:opacity .23s,transform .29s,visibility 0s .29s}
 .service-note[aria-hidden="false"]{opacity:1;transform:none;visibility:visible;transition-delay:0s}
 .service-note{max-width:48ch;margin-top:14px}
+.service-note-body{display:contents}
 .service-note p{margin:0}
 .service-note .service-sprint{margin-bottom:5px;font:600 clamp(9px,.79vw,11px)/1.35 ui-monospace,monospace;letter-spacing:.075em;text-transform:uppercase;color:var(--charcoal)}
 .service-package{font-weight:650;font-size:clamp(16px,1.6vw,23px);line-height:1.12;letter-spacing:-.03em;color:var(--charcoal)}
@@ -226,8 +227,13 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
     margin:0 0 10px;border-top:1px solid var(--line);background:var(--chalk);
   }
   .service-line:last-child{margin-bottom:0;border-bottom:1px solid var(--line)}
-  .service-copy,.service-note[aria-hidden="false"]{display:contents}
-  .service-note[aria-hidden="true"]{display:none}
+  .service-copy{display:contents}
+  .service-note,.service-note[aria-hidden="false"]{
+    display:grid;width:100%;max-width:none;margin:0;grid-template-rows:0fr;
+    opacity:1;transform:none;transition:none
+  }
+  .service-note[aria-hidden="false"]{grid-template-rows:1fr}
+  .service-note-body{display:block;min-height:0;overflow:hidden}
   .service-line button{display:flex;justify-content:space-between;width:100%;min-height:44px;font-size:28px;padding:4px 4px 2px 0}
   .service-mark{align-self:center;margin:0;width:12px;height:12px}
   .service-outcome{font-size:14px;line-height:1.4;margin-top:3px}
@@ -236,7 +242,7 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   .service-note .service-includes{margin-top:6px;font-size:12px}
   .service-note .service-description,.service-note .service-deliverable{font-size:14px;line-height:1.47}
   .service-note .service-deliverable{margin-top:11px}
-  .service-media{display:none;order:1;height:auto;width:100%;margin:17px 0 0}
+  .service-media{display:none;height:auto;width:100%;margin:17px 0 0}
   .service-line:has(button[aria-expanded="true"]) .service-media{display:block}
   .service-media figure{position:relative;inset:auto;translate:none;max-height:none;aspect-ratio:auto}
   .service-line:has(button[aria-expanded="true"]) .service-media figure{
@@ -244,14 +250,10 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   }
   .service-media img{width:100%;height:auto;aspect-ratio:1.6;object-fit:cover}
   .service-media figcaption{font-size:9px;letter-spacing:.075em}
-  .service-note .service-individual,.service-individual-list{order:2}
   .service-note .service-individual{margin-top:16px;padding-top:10px;font-size:14px}
   .service-individual-list{font-size:14px;line-height:1.4;gap:4px;margin-top:6px}
 }
 @media(max-width:650px) and (prefers-reduced-motion:no-preference){
-  .service-note[aria-hidden="false"] > *, .service-line:has(button[aria-expanded="true"]) .service-media{
-    animation:service-phone-reveal .24s cubic-bezier(.2,.7,.2,1) both
-  }
+  .service-note[aria-hidden="false"]{transition:grid-template-rows .36s cubic-bezier(.22,.72,.28,1)}
 }
-@keyframes service-phone-reveal{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.services *,.services *::after{transition:none!important}}

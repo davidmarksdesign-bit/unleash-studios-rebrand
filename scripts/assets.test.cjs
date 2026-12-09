@@ -30,7 +30,7 @@ test('both bundled models are complete GLB 2.0 files', () => {
 test('center and marquee use drawn asterisks rather than an emoji or arch image', () => {
   const html = read('index.html');
   assert.match(html, /class="nav-brand"[^>]*><svg/);
-  assert.equal((html.match(/class="word-tile"[^>]*>[^<]*<span><svg/g) ?? []).length, 3);
+  assert.equal((html.match(/class="word-tile"[^>]*><span class="word-unit">[^<]*<span class="word-star"><svg/g) ?? []).length, 3);
   assert.doesNotMatch(html, /✳|nav-arch/);
 });
 

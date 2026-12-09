@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { marqueeCycle, marqueeSpeed, mountMarquees } from '../src/marquee.mjs';
+import { marqueeCycle, marqueeSpeed, phaseForOffset, mountMarquees } from '../src/marquee.mjs';
 
 const velocity = ({ duration, offsets }) => (offsets[1] - offsets[0]) * 1000 / duration;
 
@@ -90,7 +90,7 @@ test('mount synchronizes both lanes, keeps resize phase, and hides duplicated pa
   hero.clientWidth = 430;
   projects.firstElementChild.width = 2392;
   resizeCallbacks[0]();
-  assert.ok(Math.abs(projects.animation.currentTime / projects.animation.timing.duration - .75) < 1e-10);
+  assert.ok(Math.abs(projects.animation.currentTime / projects.animation.timing.duration - (1 - 684/2392)) < 1e-10);
   assert.equal(projects.animation.state, 'paused');
 
   events.get('click')();
@@ -101,4 +101,16 @@ test('mount synchronizes both lanes, keeps resize phase, and hides duplicated pa
   document.hidden = true;
   events.get('visibilitychange')();
   assert.equal(projects.animation.state, 'paused');
+});
+
+
+test('resized and wrapped tiles retain the same CSS-pixel offset', () => {
+  for (const direction of [-1, 1]) {
+    for (const [width, x] of [[713, -171.75], [455, -1000.5], [607, -607], [600, -599.25]]) {
+      const phase = phaseForOffset(width, direction, x);
+      const next = direction > 0 ? (phase-1)*width : -phase*width;
+      const tiles = (next-x)/width;
+      assert.ok(Math.abs(tiles-Math.round(tiles)) < 1e-10);
+    }
+  }
 });

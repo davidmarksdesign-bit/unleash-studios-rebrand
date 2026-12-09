@@ -23,13 +23,11 @@ export function phoneNextService(heads,active,height,direction,held=-1){
     }
     return -1;
   }
-  const line=height*.42;
-  if(active>=0){
-    const i=active-1,previous=heads[i];
-    return previous&&i!==held&&previous.top>=line&&previous.top<height*.88?i:-1;
-  }
-  for(let i=heads.length-1;i>=0;i--){
-    if(i!==held&&heads[i].top>=line&&heads[i].top<height*.88)return i;
+  const limit=active<0?heads.length:active;
+  // Upward scroll brings headings down into the same midpoint. If one
+  // was already passed, only an earlier heading still in the band can open.
+  for(let i=0;i<limit;i++){
+    if(i!==held&&heads[i].top>=height*PHONE_FORWARD_CUE&&heads[i].top<=height*.76)return i;
   }
   return -1;
 }
@@ -39,8 +37,10 @@ export function phoneFastScroll(delta,elapsed,height){
   return distance>=.22||(elapsed>0&&elapsed<=100&&distance/Math.max(elapsed,12)>.0021);
 }
 
-export function phoneExitBox(rect,headingTop,navBottom,height){
-  const top=Math.max(rect.top,navBottom,0),bottom=Math.min(rect.bottom,headingTop,height);
+export function phoneExitBox(rect,headingTop,navBottom,height,movement=1){
+  const above=movement>0;
+  const top=Math.max(rect.top,navBottom,above?0:headingTop),
+    bottom=Math.min(rect.bottom,above?headingTop:height,height);
   return bottom-top>=10?{top,left:rect.left,width:rect.width,height:bottom-top,offset:rect.top-top}:null;
 }
 
@@ -92,7 +92,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   const sampleReset=()=>{
     sampleY=window.scrollY;direction=0;travel=0;fast=false;slowSince=null;slowTravel=0;browseSettled=false;
   };
-  const phoneSwap=(index,{measure,target,animate=false}={})=>{
+  const phoneSwap=(index,{measure,target,animate=false,movement=1}={})=>{
     clearTimeout(timer);timer=0;clearFold();
     const heading=buttons[index];
     const outgoing=notes[active];
@@ -106,7 +106,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     let exit=null,box=null,shutter=null,exitCopy=null;
     if(canReveal&&outgoing?.cloneNode&&read){
       const rect=outgoing.getBoundingClientRect();
-      box=phoneExitBox(rect,before,nav?.getBoundingClientRect().bottom??0,innerHeight);
+      box=phoneExitBox(rect,before,nav?.getBoundingClientRect().bottom??0,innerHeight,movement);
       if(box){
         exit=document.createElement('div');
         exit.className='service-fold-exit';
@@ -157,8 +157,10 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
           left:(box.left-anchor.left)+'px',width:box.width+'px',height:box.height+'px'});
         rows[index].append(exit);
         const timing={duration:PHONE_CLOSE_MS,easing:CLOSE_EASE};
-        slide(exitCopy,0,Math.max(0,box.height-12),timing);
-        const close=slide(shutter,0,-box.height,timing);
+        // Close away from the next reveal: up for a lower heading,
+        // down for an earlier one. Solid contents retain the same short glide.
+        slide(exitCopy,0,movement*Math.max(0,box.height-12),timing);
+        const close=slide(shutter,0,-movement*box.height,timing);
         close.onfinish=()=>exit.remove();
       }
       const timing={duration:PHONE_OPEN_MS,easing:OPEN_EASE,delay:exit?PHONE_HANDOFF_LEAD_MS:0};
@@ -176,7 +178,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       };
     }else requestAnimationFrame(onLayoutChange);
   };
-  const evaluatePhone=(movement,{quiet=false,initial=false}={})=>{
+  const evaluatePhone=(movement,{initial=false}={})=>{
     if(!mobile.matches||reduced||motion?.paused||fold)return;
     if(held>=0){
       const rect=rows[held].getBoundingClientRect();
@@ -188,13 +190,16 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       phoneSwap(-1,{measure:()=>last.getBoundingClientRect().bottom,target:lastBounds.bottom});
       return;
     }
+    if(active>=0&&movement<0&&rows[0]?.getBoundingClientRect().top>=innerHeight){
+      phoneSwap(-1);
+      return;
+    }
     if(!initial&&travel<8)return;
     if(fast)return;
-    if(movement<0&&!quiet)return;
     const heads=buttons.map(button=>button.getBoundingClientRect());
     const next=phoneNextService(heads,active,innerHeight,movement,held);
     if(next>=0){
-      phoneSwap(next,{animate:movement>0});
+      phoneSwap(next,{animate:true,movement});
       return;
     }
     if(active>=0&&movement<0&&rows[active].getBoundingClientRect().top>=innerHeight)phoneSwap(-1);
@@ -205,7 +210,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     // Rest after a flick is not a request to open a panel. Leave browse
     // mode latched; only subsequent controlled scroll travel can rearm it.
     if(fast){browseSettled=true;slowSince=null;slowTravel=0;}
-    if(direction)evaluatePhone(direction,{quiet:true});
+    if(direction)evaluatePhone(direction);
     travel=0;
   }
   const sync=()=>{

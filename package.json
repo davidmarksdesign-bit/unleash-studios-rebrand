@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "esbuild src/app.js --bundle --format=esm --minify --outfile=public/app.js",
-    "check": "node --test scripts/assets.test.cjs scripts/marquee.test.mjs scripts/render-quality.test.mjs",
+    "check": "node --test scripts/assets.test.cjs scripts/marquee.test.mjs scripts/render-quality.test.mjs scripts/services.test.mjs",
     "dev": "python3 -m http.server 4173 --directory public",
     "portable": "python3 src/portable.py"
   },

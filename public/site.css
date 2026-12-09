@@ -119,9 +119,16 @@ html{scroll-padding-top:74px}
 .motion[aria-pressed="true"] .play-icon{display:block}
 @media(max-width:650px){html{scroll-padding-top:60px}.nav-links{gap:clamp(12px,3vw,17px)}.nav-brand svg{width:25px;height:25px}}
 
-/* Match the mobile poster's visible silhouette to the neutral WebGL pose. */
-@media(max-width:650px) and (prefers-reduced-motion:no-preference){
+/* Crossfade the matched startup still when the first neutral frame is ready. */
+@media(prefers-reduced-motion:no-preference){
   .model canvas{transition:opacity .18s linear}
   .model #poster{transition:opacity .14s linear .04s,visibility 0s linear}
   .model[data-ready="true"] #poster{opacity:0;transition:opacity .14s linear .04s,visibility 0s linear .18s}
+}
+
+/* The still is fitted before the 3D bundle executes. Static fallbacks keep
+   their existing layout; only the live-model handoff uses the fitted box. */
+body:not(.static) .model[data-poster-fit="true"] #poster{
+  width:var(--poster-width);height:var(--poster-height);max-width:none;
+  inset:var(--poster-top) auto auto var(--poster-left);margin:0;object-fit:fill;
 }

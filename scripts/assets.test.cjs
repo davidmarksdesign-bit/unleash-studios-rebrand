@@ -170,3 +170,32 @@ test('startup renders the refreshed hardware before the WebGL handoff', () => {
   assert.equal(still.readUIntLE(27,3)+1,605);
   assert.ok(still.length<43500,'poster remains smaller than the old still');
 });
+
+test('poster fits the neutral WebGL silhouette before the GLB is ready', () => {
+  const {runInNewContext}=require('node:vm');
+  const html=read('index.html');
+  const [,script]=html.match(/<script id="imac-poster-fit">([\s\S]*?)<\/script>/);
+  for (const [width,height,inset,expected] of [
+    [320,568,60,[80.47,205.01,270.08,394.17]],
+    [390,844,60,[98.52,320.97,326.82,546.85]],
+    [650,760,60,[160.75,180.95,558.08,586.78]],
+    [651,760,74,[183.96,220.84,524.70,565.87]],
+    [1440,900,74,[454.14,111.91,1104.25,792.06]]
+  ]) {
+    const v={};
+    const model={clientWidth:width,clientHeight:height,dataset:{},style:{setProperty:(k,x)=>v[k]=parseFloat(x)}};
+    const context={matchMedia:()=>({matches:false}),document:{
+      getElementById:()=>model,querySelector:()=>({offsetHeight:inset}),
+      body:{classList:{contains:()=>false}}
+    }};
+    runInNewContext(script,context);
+    const l=v['--poster-left'],t=v['--poster-top'],w=v['--poster-width'],h=v['--poster-height'];
+    const actual=[l+w*124/708,t,l+w*667/708,t+h*568/605];
+    assert.ok(actual.every((v,i)=>Math.abs(v-expected[i])<.5),`viewport ${width}: ${actual}`);
+    assert.equal(model.dataset.posterFit,'true');
+  }
+  for (const file of ['imac.glb','logo.glb']){
+    const line=html.split('\n').find(row=>row.includes('href="assets/'+file+'"'));
+    assert.match(line,/as="fetch" crossorigin="anonymous" media="\(prefers-reduced-motion: no-preference\)"/);
+  }
+});

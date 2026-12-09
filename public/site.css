@@ -157,7 +157,9 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 .service-outcome,.service-note{width:fit-content;margin:9px 0 0;max-width:100%;font-size:clamp(14px,1.35vw,17px);line-height:1.3;font-weight:550;color:var(--charcoal);background:color-mix(in srgb,var(--chalk),transparent 8%)}
 .service-note{margin-top:6px;font-size:14px;line-height:1.42;font-weight:400;max-width:38ch;opacity:0;transform:translateY(-5px);visibility:hidden;transition:opacity .23s,transform .29s,visibility 0s .29s}
 .service-note[aria-hidden="false"]{opacity:1;transform:none;visibility:visible;transition-delay:0s}
-/* Span the heading and list so the photo centers on the section, not just the rows.\n   Offset half the caption height to center the image itself. */\n.service-media{position:relative;grid-column:2;grid-row:1/3;min-width:0;aspect-ratio:1.58;align-self:center;translate:0 12.5px}
+/* Span the heading and list so the photo centers on the section, not just the rows.
+   Offset half the caption height to center the image itself. */
+.service-media{position:relative;grid-column:2;grid-row:1/3;min-width:0;aspect-ratio:1.58;align-self:center;translate:0 12.5px}
 .service-media figure{position:absolute;inset:0;margin:0;opacity:0;visibility:hidden;transform:translateY(9px);clip-path:inset(0 0 100% 0);transition:opacity .21s,transform .36s,clip-path .36s cubic-bezier(.2,.7,.2,1),visibility 0s .36s}
 .service-media img{display:block;width:100%;height:calc(100% - 25px);object-fit:cover;border-radius:3px}
 .service-media figcaption{display:inline-block;padding:7px 4px 0 0;background:var(--chalk);color:var(--charcoal);font-size:10px}

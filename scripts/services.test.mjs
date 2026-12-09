@@ -288,7 +288,7 @@ test('momentum after Development begins never pulls the visitor back to its intr
 test('reverse scroll and reduced-motion manual controls still open only one offer',()=>{
   phoneHarness({},({section,scroll,drag,frame,settle})=>{
     drag(210);frame(PHONE_OPEN_MS+PHONE_HANDOFF_LEAD_MS);drag(1082);frame(PHONE_OPEN_MS+PHONE_HANDOFF_LEAD_MS);
-    drag(222);frame(PHONE_OPEN_MS+PHONE_HANDOFF_LEAD_MS);
+    drag(302);frame(PHONE_OPEN_MS+PHONE_HANDOFF_LEAD_MS);
     assert.equal(section.dataset.active,'strategy');
   });
   phoneHarness({reduced:true},({section,rows,tap,scroll})=>{
@@ -352,12 +352,12 @@ test('reverse entry reads from the anchored tail and keeps the offer open throug
     assert.equal(entryBody.frames[0].transform,'translateY(-690px)');
     finish();
     assert.equal(y(),1506);
-    drag(355);
+    drag(435);
     assert.equal(section.dataset.active,'development');
-    assert.equal(rows[2].button.getBoundingClientRect().top,559);
-    drag(354);
+    assert.equal(rows[2].button.getBoundingClientRect().top,479);
+    drag(434);
     assert.equal(section.dataset.active,'design');
-    assert.equal(rows[1].getBoundingClientRect().bottom,560);
+    assert.equal(rows[1].getBoundingClientRect().bottom,480);
     assert.ok(rows[1].button.getBoundingClientRect().top<0);
     assert.equal(layers.length,1);
     const [outBody,outMask,inBody,inMask]=animations.slice(-4);
@@ -371,15 +371,15 @@ test('reverse entry reads from the anchored tail and keeps the offer open throug
     finish();
     assert.equal(layers.length,0);
     assert.deepEqual(offsets,[700,700]);
-    drag(222);finish();
+    drag(302);finish();
     assert.equal(section.dataset.active,'strategy');
-    assert.equal(rows[0].getBoundingClientRect().bottom,560);
+    assert.equal(rows[0].getBoundingClientRect().bottom,480);
     assert.deepEqual(rows.map(row=>row.button.attrs['aria-expanded']),['true','false','false']);
-    drag(91);
+    drag(171);
     assert.equal(section.dataset.active,'strategy');
-    drag(90);
+    drag(170);
     assert.equal(section.dataset.active,'none');
-    assert.equal(rows[0].button.getBoundingClientRect().top,560);
+    assert.equal(rows[0].button.getBoundingClientRect().top,480);
     assert.equal(layers.length,1);
     frame(PHONE_CLOSE_MS);
     assert.equal(layers.length,0);

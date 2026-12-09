@@ -2,7 +2,7 @@
 // and the incoming panel are animated; neither animation owns layout.
 export const PHONE_SETTLE_MS=125;
 export const PHONE_FORWARD_CUE=.50;
-export const PHONE_REVERSE_TAIL_CUE=.30, PHONE_REVERSE_CLOSE_CUE=.70;
+export const PHONE_REVERSE_TAIL_CUE=.30, PHONE_REVERSE_CLOSE_CUE=.60;
 export const PHONE_OPEN_MS=756, PHONE_CLOSE_MS=672;
 export const PHONE_HANDOFF_LEAD_MS=150;
 const OPEN_EASE='cubic-bezier(.40,0,.23,1)';

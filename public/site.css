@@ -329,3 +329,21 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 @media(min-width:1024px){
   .service-line button{font-size:clamp(3rem,4.3vw,3.75rem)}
 }
+
+/* Desktop copy can use the width of the column instead of the old 48ch box. */
+@media(min-width:651px){
+  .services-inner{
+    padding-inline:clamp(1.5rem,5vw,5.5rem);
+    --services-columns:minmax(0,1fr) minmax(0,1.12fr);
+    --services-gap:clamp(1.5rem,3vw,3rem);
+  }
+  .service-note,.service-outcome{width:100%;max-width:min(100%,34rem)}
+  .service-outcome,.service-note .service-description,.service-note .service-deliverable{
+    text-wrap:balance;
+  }
+  .service-individual-list{
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));
+    gap:.375rem 1.5rem;
+  }
+  .service-individual-list li{text-wrap:pretty}
+}

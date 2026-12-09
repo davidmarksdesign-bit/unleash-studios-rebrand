@@ -158,3 +158,15 @@ function meshTris(g){
   assert.ok(min>.002 && max<.025,g.material.name+' should stay close to the housing');
  }
 });
+
+test('startup renders the refreshed hardware before the WebGL handoff', () => {
+  const html=read('index.html');
+  assert.match(html, /id="poster" src="assets\/imac-poster-hardware\.webp" alt="" fetchpriority="high"/);
+  assert.doesNotMatch(html, /assets\/imac-poster\.webp/);
+  const still=readFileSync(resolve(root,'assets/imac-poster-hardware.webp'));
+  assert.equal(still.toString('ascii',8,16),'WEBPVP8X');
+  assert.ok((still[20]&0x10)!==0,'poster retains transparent edges');
+  assert.equal(still.readUIntLE(24,3)+1,708);
+  assert.equal(still.readUIntLE(27,3)+1,605);
+  assert.ok(still.length<43500,'poster remains smaller than the old still');
+});

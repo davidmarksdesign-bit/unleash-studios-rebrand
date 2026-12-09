@@ -199,7 +199,8 @@ test('a slow drag starts both sides of the handoff together without a spacer or 
     assert.match(reveal.options.easing,/cubic-bezier\(\.[0-9]+,0,\.[0-9]+,1\)/);
     assert.ok(exit.frames[1].opacity<.5);
     assert.ok(reveal.frames[0].opacity<1);
-    assert.ok([...exit.frames,...reveal.frames].every(keyframe=>!('height' in keyframe)));
+    assert.ok([...exit.frames,...reveal.frames].every(keyframe=>
+      Object.keys(keyframe).every(property=>['opacity','transform'].includes(property))));
     frame(PHONE_CLOSE_MS);
     assert.equal(layers.length,0);
     frame(PHONE_OPEN_MS);
@@ -295,4 +296,12 @@ test('preview opens from the hero and larger text is the mobile default',()=>{
   assert.ok(type.includes('.service-individual-list{font-size:16px;line-height:1.5}'));
   assert.ok(type.includes('.service-sprint{font-size:12px}'));
   assert.doesNotMatch(css,/data-services-type/);
+});
+
+test('Services fold preserves the existing WebGL buffer and skips touch-only hover measurements',()=>{
+  const app=readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
+  assert.match(app,/if\(holdRenderBuffer\(\{folding,force,currentRatio:renderDpr\}\)\)return;[\s\S]*?setDrawingBufferSize/);
+  assert.match(app,/if\(pointer&&finePointer.matches\)updateHeroBounds\(\)/);
+  const services=readFileSync(new URL('../src/services.mjs',import.meta.url),'utf8');
+  assert.match(services,/reveal.onfinish=\(\)=>\{[\s\S]*?clearFold\(\);[\s\S]*?requestAnimationFrame\(onLayoutChange\)/);
 });

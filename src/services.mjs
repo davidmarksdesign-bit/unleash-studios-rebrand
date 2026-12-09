@@ -2,11 +2,10 @@
 // and the incoming panel are animated; neither animation owns layout.
 export const PHONE_SETTLE_MS=125;
 export const PHONE_FORWARD_CUE=.50;
-export const PHONE_OPEN_MS=500, PHONE_CLOSE_MS=385;
-const OPEN_EASE='cubic-bezier(.38,0,.24,1)';
-const CLOSE_EASE='cubic-bezier(.42,0,.35,1)';
+export const PHONE_OPEN_MS=630, PHONE_CLOSE_MS=560;
+const OPEN_EASE='cubic-bezier(.40,0,.23,1)';
+const CLOSE_EASE='cubic-bezier(.40,0,.34,1)';
 const CONTROLLED_SCROLL_MS=145;
-const COVERED='inset(0 0 100% 0)', REVEALED='inset(0 0 0% 0)';
 
 export function serviceInFocus(rows,y) {
   return rows.findIndex(({top,bottom})=>y>=top&&y<bottom);
@@ -96,7 +95,8 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     const heading=buttons[index];
     const outgoing=notes[active];
     const incoming=notes[index];
-    const canReveal=animate&&incoming?.animate&&typeof document!=='undefined';
+    const revealBody=incoming?.querySelector?.('.service-note-body')??incoming;
+    const canReveal=animate&&revealBody?.animate&&typeof document!=='undefined';
     const read=measure??(heading?()=>heading.getBoundingClientRect().top:null);
     const before=target??read?.();
     // Capture only the old panel pixels that are still visible. This copy
@@ -137,15 +137,15 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
           left:(box.left-anchor.left)+'px',width:box.width+'px',height:box.height+'px'});
         rows[index].append(exit);
         const close=exit.animate([
-          {clipPath:REVEALED,transform:'translateY(0px)',opacity:1},
-          {clipPath:COVERED,transform:'translateY(-10px)',opacity:.18}
+          {transform:'translateY(0px)',opacity:1},
+          {transform:'translateY(-26px)',opacity:0}
         ],{duration:PHONE_CLOSE_MS,easing:CLOSE_EASE,fill:'forwards'});
         close.onfinish=()=>exit.remove();
         state.animations.push(close);
       }
-      const reveal=incoming.animate([
-        {clipPath:COVERED,transform:'translateY(-12px)',opacity:.52},
-        {clipPath:REVEALED,transform:'translateY(0px)',opacity:1}
+      const reveal=revealBody.animate([
+        {transform:'translateY(-22px)',opacity:0},
+        {transform:'translateY(0px)',opacity:1}
       ],{duration:PHONE_OPEN_MS,easing:OPEN_EASE});
       state.animations.push(reveal);
       const start=document.timeline?.currentTime;
@@ -153,12 +153,12 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       reveal.onfinish=()=>{
         if(fold!==state)return;
         clearFold();
-        // No geometry writes or scroll corrections at the end of the fold.
-        // A continuing gesture can still use its real, sampled movement.
+        // Refresh the 3D scroll mapping after, not during, the visual handoff.
+        // Refresh does not change which accordion panel is open.
+        requestAnimationFrame(onLayoutChange);
         if(!touching&&travel>=8)quietTimer();
       };
-    }
-    requestAnimationFrame(onLayoutChange);
+    }else requestAnimationFrame(onLayoutChange);
   };
   const evaluatePhone=(movement,{quiet=false,initial=false}={})=>{
     if(!mobile.matches||reduced||motion?.paused||fold)return;

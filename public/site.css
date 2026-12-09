@@ -228,7 +228,7 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   .service-line:last-child{margin-bottom:0;border-bottom:1px solid var(--line)}
   .service-copy{display:contents}
   .service-note,.service-note[aria-hidden="false"]{
-    display:grid;width:100%;max-width:none;margin:0;grid-template-rows:0fr;
+    display:grid;width:100%;max-width:none;margin:0;grid-template-rows:0fr;overflow:hidden;
     opacity:1;transform:none;transition:none
   }
   .service-note[aria-hidden="false"]{grid-template-rows:1fr}

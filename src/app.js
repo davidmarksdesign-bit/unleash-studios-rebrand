@@ -6,7 +6,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { mountMarquees } from './marquee.mjs';
 import { mountServices } from './services.mjs';
-import { renderRatio, SCROLL_SETTLE_MS } from './render-quality.mjs';
+import { renderRatio, holdRenderBuffer, SCROLL_SETTLE_MS } from './render-quality.mjs';
 gsap.registerPlugin(ScrollTrigger);
 
 const model=document.getElementById('model');
@@ -227,9 +227,12 @@ async function start(){
   const phoneIsFolding=()=>services?.dataset.phoneFolding==='true';
   const setResolution=(moving,force=false)=>{
     const folding=isMobile()&&phoneIsFolding();
-    renderer.transmissionResolutionScale=folding?.25:isMobile()?.4:.5;
+    // A drawing-buffer resize reallocates the drawing and transmission targets.
+    // Keep the current buffer through an accordion handoff unless the viewport resized.
+    if(holdRenderBuffer({folding,force,currentRatio:renderDpr}))return;
+    renderer.transmissionResolutionScale=isMobile()?.4:.5;
     const ratio=renderRatio({width:stageWidth,height:stageHeight,dpr:devicePixelRatio,
-      mobile:isMobile(),moving,slow,servicesVisible,folding});
+      mobile:isMobile(),moving,slow,servicesVisible});
     if(!force&&Math.abs(ratio-renderDpr)<.01)return;
     renderDpr=ratio;
     renderer.setDrawingBufferSize(stageWidth,stageHeight,ratio);
@@ -338,6 +341,7 @@ async function start(){
   const clearPointer=()=>{pointer=null;};
   const trackPointer=event=>{
     if(event.pointerType==='touch'||!finePointer.matches){clearPointer();return;}
+    if(!pointer)updateHeroBounds();
     pointer={x:event.clientX,y:event.clientY};
   };
   // Track the viewport, not a hover target whose children move under the pointer.
@@ -353,7 +357,7 @@ async function start(){
   addEventListener('blur',clearPointer,eventOptions);
   addEventListener('scroll',()=>{
     scrollAt=performance.now();
-    updateHeroBounds();
+    if(pointer&&finePointer.matches)updateHeroBounds();
   },{passive:true,signal:pointerListeners.signal});
   phone.addEventListener('change',()=>{
     lastMotion=slow=false;

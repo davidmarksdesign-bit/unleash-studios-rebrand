@@ -11,14 +11,17 @@ const OPEN_EASE='cubic-bezier(.40,0,.23,1)';
 const CLOSE_EASE='cubic-bezier(.40,0,.34,1)';
 const CONTROLLED_SCROLL_MS=145;
 
-export function desktopCue(heads,rows,active,height,direction,held=-1,navBottom=0){
+export function desktopCue(heads,rows,active,height,direction,held=-1,navBottom=0,atPageEnd=false){
   if(direction>0){
     const top=Math.max(navBottom+16,height*.20);
     for(let i=heads.length-1;i>active;i--){
       if(i!==held&&heads[i].top>=top&&heads[i].top<=height*DESKTOP_FORWARD_CUE)
         return {index:i,anchor:'head'};
     }
-    if(active>=0&&rows.at(-1).bottom<=navBottom)return {index:-1,anchor:'end'};
+    // On a short CTA, the scrollbar can reach the end before the Services
+    // edge reaches the nav. Close only after the footer has taken over.
+    const endCue=atPageEnd?Math.max(navBottom,height*.34):navBottom;
+    if(active>=0&&rows.at(-1).bottom<=endCue)return {index:-1,anchor:'end'};
   }else{
     if(active>=0&&heads[active].top<height*DESKTOP_REVERSE_CLOSE_CUE)return null;
     for(let i=(active<0?rows.length:active)-1;i>=0;i--){
@@ -281,14 +284,15 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     const bounds=rows.map(row=>row.getBoundingClientRect());
     if(desktopHeld>=0&&(bounds[desktopHeld].bottom<=0||bounds[desktopHeld].top>=innerHeight))desktopHeld=-1;
     const movement=Math.sign(delta);
+    const atPageEnd=document.scrollingElement?.scrollHeight-innerHeight-y<=2;
     const cue=desktopCue(heads,bounds,active,innerHeight,movement,desktopHeld,
-      nav?.getBoundingClientRect().bottom??0);
+      nav?.getBoundingClientRect().bottom??0,atPageEnd);
     if(!cue)return;
     const {index,anchor}=cue;
+    const activeBefore=active;
     const measure=anchor==='tail'?()=>rows[index].getBoundingClientRect().bottom:
       anchor==='end'?()=>rows.at(-1).getBoundingClientRect().bottom:
       ()=>buttons[index<0?activeBefore:index].getBoundingClientRect().top;
-    const activeBefore=active;
     swap(index,{desktop:true,animate:true,movement,measure});
   };
   const phoneSample=time=>{

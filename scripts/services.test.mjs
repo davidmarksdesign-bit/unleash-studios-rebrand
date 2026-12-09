@@ -12,6 +12,8 @@ test('desktop heading and tail cues use different reading bands',()=>{
   assert.equal(desktopCue(heads(-250,15,190),bounds(15,190,287),-1,800,-1),null);
   assert.deepEqual(desktopCue(heads(-250,15,190),bounds(15,190,288),-1,800,-1),{index:2,anchor:'tail'});
   assert.deepEqual(desktopCue(heads(-950,-820,-740),bounds(-820,-740,55),2,800,1,-1,65),{index:-1,anchor:'end'});
+  assert.equal(desktopCue(heads(-800,-620,-400),bounds(-620,-410,226),2,800,1,-1,65),null);
+  assert.deepEqual(desktopCue(heads(-800,-620,-400),bounds(-620,-410,226),2,800,1,-1,65,true),{index:-1,anchor:'end'});
 });
 test('all three disclosures have matching notes and media above the iMac',()=>{
   const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');

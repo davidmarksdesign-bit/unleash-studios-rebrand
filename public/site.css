@@ -259,6 +259,11 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   .services[data-phone-flow="true"] .service-outcome,
   .services[data-phone-flow="true"] .service-note-body{background:var(--chalk)}
   .services[data-phone-flow="true"] .service-outcome{width:100%}
+  /* Adjacent details may be on screen together. Only the current heading
+     gets the Clay sweep, even while the outgoing copy remains readable. */
+  .services[data-phone-flow="true"] .service-line:not([data-current="true"]) button[aria-expanded="true"]:not(:focus-visible) .service-label{
+    color:var(--charcoal);text-decoration:none;background-position:100% 0,100% 100%
+  }
   .services[data-phone-flow="true"] .service-note{
     grid-template-rows:1fr;background:transparent;transition:visibility 0s .16s
   }
@@ -270,6 +275,8 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
     opacity:1;transform:none;
     transition:transform .32s cubic-bezier(.24,.72,.24,1),opacity .24s ease-out
   }
+  .services[data-phone-still="true"] .service-note,
+  .services[data-phone-still="true"] .service-note-body{transition:none!important}
   .services[data-phone-flow="true"] .service-media{display:block}
   .services[data-phone-flow="true"] .service-media figure{
     opacity:1;visibility:inherit;transform:none;clip-path:none;transition:none

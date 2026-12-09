@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {serviceInFocus,phoneServiceZone,mountServices} from '../src/services.mjs';
+import {serviceInFocus,phoneServiceZone,phoneNoteVisible,mountServices} from '../src/services.mjs';
 import {readFileSync} from 'node:fs';
 test('service zones open and close in both scroll directions',()=>{
   const rows=[{top:100,bottom:214},{top:214,bottom:328},{top:328,bottom:442}];
@@ -138,6 +138,10 @@ function phoneHarness({reduced=false}={},check){
   const part=()=>({attrs:{},handlers:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,v){this.handlers[k]=v;}});
   const rows=['strategy','design','development'].map((service,i)=>{
     const button=part(),note=part();
+    note.getBoundingClientRect=()=>{
+      measurements++;
+      return {top:phoneRows[i].top+74-y,bottom:phoneRows[i].bottom-16-y};
+    };
     return {button,note,dataset:{service},querySelector:s=>s==='button'?button:s==='.service-note'?note:null,getBoundingClientRect(){
       measurements++;
       return {top:phoneRows[i].top-y,bottom:phoneRows[i].bottom-y};
@@ -155,17 +159,20 @@ function phoneHarness({reduced=false}={},check){
   }
 }
 
-test('phone scroll maintains one active service without remeasuring or refreshing layout',()=>{
+test('phone scroll highlights one service without hiding adjacent details on screen',()=>{
   phoneHarness({},({section,rows,scroll,getReflows,getMeasurements})=>{
     assert.equal(section.dataset.phoneFlow,'true');
     scroll(210);assert.equal(section.dataset.active,'strategy');
     scroll(1002);assert.equal(section.dataset.active,'design');
-    assert.deepEqual(rows.map(row=>row.note.attrs['aria-hidden']),['true','false','true']);
+    assert.deepEqual(rows.map(row=>row.note.attrs['aria-hidden']),['false','false',undefined]);
+    assert.deepEqual(rows.map(row=>row.dataset.current),['false','true','false']);
     scroll(1834);assert.equal(section.dataset.active,'development');
     scroll(1777);assert.equal(section.dataset.active,'design');
+    assert.deepEqual(rows.map(row=>row.note.attrs['aria-hidden']),['true','false','false']);
+    assert.deepEqual(rows.map(row=>row.dataset.current),['false','true','false']);
     scroll(945);assert.equal(section.dataset.active,'strategy');
     assert.equal(getReflows(),0);
-    assert.equal(getMeasurements(),3);
+    assert.equal(getMeasurements(),6);
   });
 });
 
@@ -180,4 +187,15 @@ test('manual toggle holds until leaving the zone; reduced motion remains tap-onl
     scroll(210);assert.equal(section.dataset.active,undefined);
     tap(1);scroll(2100);assert.equal(section.dataset.active,'design');
   });
+});
+
+test('returning from the footer reveals the last bullets before the focus accent switches',()=>{
+  phoneHarness({},({section,rows,scroll})=>{
+    scroll(3300);assert.equal(section.dataset.active,'none');
+    scroll(3070);assert.equal(section.dataset.active,'none');
+    assert.equal(rows[2].note.attrs['aria-hidden'],'false');
+    scroll(2650);assert.equal(section.dataset.active,'development');
+  });
+  assert.equal(phoneNoteVisible({top:900,bottom:1200},100,800),true);
+  assert.equal(phoneNoteVisible({top:900,bottom:1200},1212,800),false);
 });

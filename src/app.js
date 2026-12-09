@@ -180,8 +180,10 @@ async function start(){
       const edgeY=Math.min(pointer.y,innerHeight-pointer.y)/Math.max(1,innerHeight);
       const edge=T.MathUtils.smoothstep(edgeX,0,.105)*T.MathUtils.smoothstep(edgeY,0,.095);
       const strength=radial*edge*(1-.68*Math.sin(Math.PI*spin));
-      yaw=dx*.53*strength/(1+.28*Math.abs(dx));
-      pitch=dy*.43*strength/(1+.28*Math.abs(dy));
+      // Positive yaw faces right and positive pitch faces down from this camera.
+      // Reverse both offsets so the Mac leans away, keeping the existing falloff.
+      yaw=-dx*.53*strength/(1+.28*Math.abs(dx));
+      pitch=-dy*.43*strength/(1+.28*Math.abs(dy));
     }
     const response=(Math.abs(yaw)+Math.abs(pitch))>.001?15:12;
     aim.rotation.y=T.MathUtils.damp(aim.rotation.y,yaw,response,dt);

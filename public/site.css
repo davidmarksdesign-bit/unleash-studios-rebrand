@@ -187,6 +187,7 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 .service-note{margin-top:6px;font-size:14px;line-height:1.42;font-weight:400;max-width:38ch;opacity:0;transform:translateY(-5px);visibility:hidden;transition:opacity .23s,transform .29s,visibility 0s .29s}
 .service-note[aria-hidden="false"]{opacity:1;transform:none;visibility:visible;transition-delay:0s}
 .service-note{max-width:48ch;margin-top:14px}
+.service-note-body{display:contents}
 .service-note p{margin:0}
 .service-note .service-sprint{margin-bottom:5px;font:600 clamp(9px,.79vw,11px)/1.35 ui-monospace,monospace;letter-spacing:.075em;text-transform:uppercase;color:var(--charcoal)}
 .service-package{font-weight:650;font-size:clamp(16px,1.6vw,23px);line-height:1.12;letter-spacing:-.03em;color:var(--charcoal)}
@@ -214,15 +215,136 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 .service-media figcaption{display:inline-block;padding:7px 4px 0 0;background:var(--chalk);color:var(--charcoal);font-size:10px}
 .services[data-active="strategy"] [data-service-image="strategy"],.services[data-active="design"] [data-service-image="design"],.services[data-active="development"] [data-service-image="development"]{opacity:1;visibility:visible;transform:none;clip-path:inset(0);transition-delay:0s}
 @media(max-width:650px){
-  .services-inner{padding:58px 18px;--services-gap:8px;--services-columns:minmax(0,1.25fr) minmax(0,1fr);--services-photo-ratio:.75}
-  .services-head{margin-bottom:34px;gap:10px}
-  .services-head h2{font-size:20px;column-gap:.44em}
-  .services-index{font-size:9px}
-  .services-head p{font-size:11px;text-align:right}
-  .service-line{--service-row-min:192px;--service-row-bottom:14px}
-  .service-line button{font-size:clamp(21px,6.05vw,33px)}
-  .service-outcome{font-size:13px}
-  .service-note{font-size:12px}
-  .service-media figcaption{font-size:8px;letter-spacing:.075em}
+  .services-inner{padding:48px 20px}
+  .services-head{display:block;margin:0 0 22px;background:var(--chalk)}
+  .services-head h2{font-size:24px;column-gap:.44em}
+  .services-index{font-size:10px}
+  .services-head p{font-size:14px;margin-top:8px}
+  .service-line,.service-line:not(:last-child){
+    display:flex;flex-direction:column;min-height:0;padding:11px 0 17px;
+    margin:0 0 10px;border-top:1px solid var(--line);background:var(--chalk);
+  }
+  .service-line:not(:last-child):has(button[aria-expanded="false"]){margin-bottom:calc(10px + 1rem)}
+  .service-line:last-child{margin-bottom:0;border-bottom:1px solid var(--line)}
+  .service-copy{display:contents}
+  .service-note,.service-note[aria-hidden="false"]{
+    display:grid;width:100%;max-width:none;margin:0;grid-template-rows:0fr;overflow:hidden;
+    opacity:1;transform:none;transition:none
+  }
+  .service-note[aria-hidden="false"]{grid-template-rows:1fr}
+  .service-note-body{display:block;min-height:0;overflow:hidden}
+  .service-line button{display:flex;justify-content:space-between;width:100%;min-height:44px;font-size:28px;padding:4px 4px 2px 0}
+  .service-mark{align-self:center;margin:0;width:12px;height:12px}
+  .service-outcome{font-size:14px;line-height:1.4;margin-top:3px}
+  .service-note .service-sprint{margin:18px 0 6px;font-size:10px}
+  .service-note .service-package{font-size:22px}
+  .service-note .service-includes{margin-top:6px;font-size:12px}
+  .service-note .service-description,.service-note .service-deliverable{font-size:14px;line-height:1.47}
+  .service-note .service-deliverable{margin-top:11px}
+  .service-media{display:none;height:auto;width:100%;margin:17px 0 0}
+  .service-line:has(button[aria-expanded="true"]) .service-media{display:block}
+  .service-media figure{position:relative;inset:auto;translate:none;max-height:none;aspect-ratio:auto}
+  .service-line:has(button[aria-expanded="true"]) .service-media figure{
+    opacity:1;visibility:visible;transform:none;clip-path:inset(0);transition:none
+  }
+  .service-media img{width:100%;height:auto;aspect-ratio:1.6;object-fit:cover}
+  .service-media figcaption{font-size:9px;letter-spacing:.075em}
+  .service-note .service-individual{margin-top:16px;padding-top:10px;font-size:14px}
+  .service-individual-list{font-size:14px;line-height:1.4;gap:4px;margin-top:6px}
+}
+@media(max-width:650px){
+  html{overflow-anchor:none}
+}
+@media(max-width:650px) and (prefers-reduced-motion:no-preference){
+  .services:not([data-phone-still="true"]) .service-note[aria-hidden="false"] .service-note-body{
+    animation:phone-service-slide .29s cubic-bezier(.23,.74,.28,1) both
+  }
+}
+@media(max-width:650px){
+  .service-fold-exit{position:absolute;z-index:2;pointer-events:none;overflow:hidden}
+  .service-fold-shutter{position:relative;width:100%;height:100%;overflow:hidden;background:var(--chalk)}
+  .service-fold-reveal{min-height:0;overflow:hidden}
+  .service-fold-exit .service-fold-exit-copy{position:absolute;left:0;width:100%;margin:0}
+  .service-fold-exit .service-media{display:block}
+  .service-fold-exit .service-media figure{
+    opacity:1;visibility:visible;transform:none;clip-path:none;transition:none
+  }
+}
+@media(max-width:650px) and (prefers-reduced-motion:no-preference){
+  .services[data-phone-forward="true"] .service-note[aria-hidden="false"] .service-note-body{
+    animation:none
+  }
+}
+@keyframes phone-service-slide{
+  from{opacity:.45;transform:translateY(-13px)}
+  to{opacity:1;transform:none}
 }
 @media(prefers-reduced-motion:reduce){.services *,.services *::after{transition:none!important}}
+
+/* Larger type for the phone reading layout; desktop retains its own scale. */
+@media(max-width:650px){
+  .service-outcome,
+  .service-note :is(.service-description,.service-deliverable,.service-individual),
+  .service-individual-list{font-size:16px;line-height:1.5}
+  .service-note .service-includes{font-size:14px}
+  .service-note .service-sprint{font-size:12px}
+}
+
+/* Desktop keeps the image column. The anchored handoff eases clipped
+   artwork, not the row height, so triggers never read an animating row. */
+@media(min-width:651px){
+  .service-line,.service-line:not(:last-child){min-height:0}
+  .service-note,.service-note[aria-hidden="false"]{
+    display:grid;grid-template-rows:0fr;margin-top:0;overflow:hidden;
+    opacity:1;transform:none;transition:none;
+  }
+  .service-note[aria-hidden="false"]{grid-template-rows:1fr}
+  .service-note-body{display:block;min-height:0;overflow:hidden}
+  .service-note-body::before{content:"";display:block;height:14px}
+}
+@media(min-width:651px) and (prefers-reduced-motion:no-preference){
+  html:has(.services[data-desktop-folding="true"]){overflow-anchor:none}
+  .service-fold-exit{position:absolute;z-index:2;pointer-events:none;overflow:hidden}
+  .service-fold-shutter{position:relative;width:100%;height:100%;overflow:hidden;background:var(--chalk)}
+  .service-fold-reveal{min-height:0;overflow:hidden}
+  .service-fold-exit .service-fold-exit-copy{position:absolute;left:0;width:100%;margin:0}
+}
+
+/* Desktop Services typography and open-only breathing room. */
+@media(min-width:651px){
+  .services-head h2{font-size:clamp(2rem,2.7vw,2.25rem)}
+  .services-head p{font-size:1rem}
+  .services-index,.service-media figcaption{font-size:.75rem}
+  .service-line button{font-size:clamp(1.9rem,4vw,3.75rem)}
+  .service-outcome,.service-note .service-deliverable{font-size:1.125rem;line-height:1.45}
+  .service-note .service-description{font-size:1.0625rem;line-height:1.55}
+  .service-package{font-size:clamp(1.625rem,2.05vw,1.75rem)}
+  .service-note .service-includes{font-size:1rem}
+  .service-note .service-sprint,.service-note .service-includes span,.service-note .service-deliverable span{font-size:.75rem}
+  .service-note .service-individual{font-size:1rem;font-weight:650}
+  .service-individual-list{font-size:1rem;font-weight:400;line-height:1.6;gap:.25rem 1rem;margin-top:.625rem}
+  .service-note-body::after{content:"";display:block;height:clamp(1.5rem,4vh,2.5rem)}
+}
+@media(min-width:1024px){
+  .service-line button{font-size:clamp(3rem,4.3vw,3.75rem)}
+}
+
+/* Desktop copy can use the width of the column instead of the old 48ch box. */
+@media(min-width:651px){
+  .services-inner{
+    padding-inline:clamp(1.5rem,5vw,5.5rem);
+    --services-columns:minmax(0,1fr) minmax(0,1.12fr);
+    --services-gap:clamp(1.5rem,3vw,3rem);
+  }
+  .service-note,.service-outcome{width:100%;max-width:min(100%,34rem)}
+  .service-outcome,.service-note .service-description,.service-note .service-deliverable{
+    text-wrap:balance;
+  }
+  .service-individual-list{
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));
+    /* Keep the outside marker clear of the disclosure's clipping edge. */
+    padding-inline-start:1.5rem;
+    gap:.375rem 1.5rem;
+  }
+  .service-individual-list li{text-wrap:pretty}
+}

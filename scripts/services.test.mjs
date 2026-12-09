@@ -124,7 +124,7 @@ test('exit animation captures only visible panel, excluding the sticky nav',()=>
   assert.equal(phoneExitBox({top:-400,bottom:40,width:350,left:20},400,72,800),null);
 });
 
-function phoneHarness({reduced=false,desktop=false,panelOptions={}}={},check){
+function phoneHarness({reduced=false,desktop=false}={},check){
   const old=new Map();
   const stub=(key,value)=>{old.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});};
   const frames=[],timers=new Map(),events={},animations=[],offsets=[],layers=[];
@@ -152,7 +152,7 @@ function phoneHarness({reduced=false,desktop=false,panelOptions={}}={},check){
   const height=i=>rows[i].button.attrs['aria-expanded']==='true'?700:0;
   const rows=['strategy','design','development'].map((service,i)=>{
     const button=elem(),body={...elem(),animate};
-    const note={...elem(),body,mask:null,contains:()=>false,cloneNode:()=>({...elem(),animate}),
+    const note={...elem(),body,mask:null,cloneNode:()=>({...elem(),animate}),
       querySelector:selector=>selector==='.service-note-body'?body:null,
       insertBefore(mask){this.mask=mask;mask.parentStub=this;}
     };
@@ -184,7 +184,7 @@ function phoneHarness({reduced=false,desktop=false,panelOptions={}}={},check){
   };
   const settle=()=>{for(const [key,fn] of [...timers])if(timers.delete(key))fn();frame();};
   try{
-    mountServices(section,{reduced,...panelOptions});frame();
+    mountServices(section,{reduced});frame();
     check({section,rows,scroll,frame,drag,settle,offsets,layers,animations,y:()=>y,
       touch:()=>events.touchstart?.(),release:()=>events.touchend?.({touches:[]}),
       tap:i=>rows[i].button.handlers.click()});
@@ -514,29 +514,37 @@ test('production passes the existing GSAP instance into Services',()=>{
   assert.match(app,/mountServices\(services,\{\s*motion,gsap,reduced:/);
 });
 
-test('mobile Featured Work has three closed panels, separate links, and no desktop layout',()=>{
+test('mobile Featured Work keeps three direct project links in normal document flow',()=>{
   const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8').split('id="featured-work"')[1].split('</section>')[0];
   const css=readFileSync(new URL('../public/featured-work.css',import.meta.url),'utf8');
-  assert.deepEqual([...html.matchAll(/class="work-name">([^<]+)/g)].map(([,title])=>title),['Career Clarity','Elcano','Franklin’s']);
-  assert.equal([...html.matchAll(/aria-expanded="false"/g)].length,3);
-  assert.equal([...html.matchAll(/aria-hidden="true" inert/g)].length,3);
-  assert.ok([...html.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].every(([,body])=>!body.includes('<a ')));
-  assert.match(css,/\.services\.featured-work\{display:none\}[\s\S]*?@media\(max-width:650px\)\{\s*\.services\.featured-work\{display:block/);
+  assert.deepEqual([...html.matchAll(/class="work-project-link" href="([^"]+)"/g)].map(([,url])=>url),[
+    'https://careerclarity.work/','https://elcano.work/','https://franklins-redesign.vercel.app/'
+  ]);
+  assert.equal([...html.matchAll(/data-work-visual/g)].length,3);
+  assert.doesNotMatch(html,/aria-expanded|aria-hidden="false" inert|<button/);
+  assert.match(css,/\.featured-work\{display:none\}\s+@media\(max-width:650px\)\{/);
+  assert.match(css,/\.work-frame\{position:relative;aspect-ratio:2\.15/);
+  assert.match(css,/\.work-visual\{position:absolute;inset:0/);
 });
-test('Featured Work manual opens animate, toggle and keep closed panels inert',()=>{
-  phoneHarness({panelOptions:{mobileOnly:true,projectPanels:true}},({rows,tap,frame,animations})=>{
-    tap(0);frame(1000);
-    assert.ok(animations.length>=2);
-    assert.deepEqual(rows.map(({note})=>note.inert),[false,true,true]);
-    tap(1);frame(1000);
-    assert.deepEqual(rows.map(({note})=>note.inert),[true,false,true]);
-    tap(1);frame(1000);
-    assert.deepEqual(rows.map(({note})=>note.inert),[true,true,true]);
-  });
-});
-test('the mobile-only mount does not auto-reveal at desktop widths',()=>{
-  phoneHarness({desktop:true,panelOptions:{mobileOnly:true,projectPanels:true}},({section,drag,frame})=>{
-    drag(305);frame(1000);
-    assert.equal(section.dataset.active,undefined);
-  });
+
+test('project growth targets only the visual and pause restores the still state',async()=>{
+  const {mountFeaturedWork}=await import('../src/featured-work.mjs');
+  const visuals=[1,2,3].map(i=>({id:i,parentElement:{id:'fixed '+i}}));
+  const section={querySelectorAll:()=>visuals};
+  let listener,cleanup,unsubscribed=false;
+  const calls=[],reverted=[];
+  const gsap={matchMedia:()=>({
+    add(q,fn){assert.equal(q,'(max-width: 650px)');cleanup=fn()},
+    revert(){cleanup()}
+  }),fromTo(el,from,to){calls.push({el,from,to});const index=calls.length;return {revert:()=>reverted.push(index)}}};
+  const motion={paused:false,subscribe(fn){listener=fn;return()=>{unsubscribed=true}}};
+  const release=mountFeaturedWork(section,{gsap,motion});
+  assert.deepEqual(calls.map(c=>c.from.scale),[.88,.76,.76]);
+  assert.ok(calls.every(({el,to})=>to.scale===1&&to.scrollTrigger.trigger===el.parentElement));
+  assert.ok(calls.every(({to})=>!('height' in to)&&!('y' in to)));
+  listener(true);assert.deepEqual(reverted,[1,2,3]);
+  listener(false);assert.equal(calls.length,6);
+  release();assert.deepEqual(reverted,[1,2,3,4,5,6]);assert.ok(unsubscribed);
+  assert.equal(mountFeaturedWork(section,{gsap,motion,reduced:true}),undefined);
+  assert.equal(calls.length,6);
 });

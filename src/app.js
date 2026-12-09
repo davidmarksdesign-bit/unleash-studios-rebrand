@@ -6,6 +6,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { mountMarquees } from './marquee.mjs';
 import { mountServices } from './services.mjs';
+import { mountFeaturedWork } from './featured-work.mjs';
 import { renderRatio, holdRenderBuffer, SCROLL_SETTLE_MS } from './render-quality.mjs';
 gsap.registerPlugin(ScrollTrigger);
 
@@ -36,10 +37,7 @@ const featuredWork=document.querySelector('#featured-work');
 mountServices(services,{
   motion,gsap,reduced:reduced.matches||thumb,onLayoutChange:()=>ScrollTrigger.refresh()
 });
-mountServices(featuredWork,{
-  motion,gsap,mobileOnly:true,projectPanels:true,reduced:reduced.matches||thumb,
-  onLayoutChange:()=>ScrollTrigger.refresh()
-});
+mountFeaturedWork(featuredWork,{motion,gsap,reduced:reduced.matches||thumb});
 reduced.addEventListener('change',()=>location.reload());
 
 if (reduced.matches && !thumb) {
@@ -229,7 +227,7 @@ async function start(){
   if(services){
     new IntersectionObserver(([entry])=>{servicesVisible=entry.isIntersecting;}).observe(services);
   }
-  const phoneIsFolding=()=>services?.dataset.phoneFolding==='true'||featuredWork?.dataset.phoneFolding==='true';
+  const phoneIsFolding=()=>services?.dataset.phoneFolding==='true';
   const setResolution=(moving,force=false)=>{
     const folding=isMobile()&&phoneIsFolding();
     // A drawing-buffer resize reallocates the drawing and transmission targets.

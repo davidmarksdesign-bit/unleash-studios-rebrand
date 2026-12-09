@@ -92,7 +92,7 @@ export function revealServiceCopy(gsap,body,{movement=1,lead=0,phone=false}={}){
   return restore;
 }
 
-export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=()=>{},mobileOnly=false,projectPanels=false}={}){
+export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=()=>{}}={}){
   if(!section)return;
   const mobile=matchMedia('(max-width: 650px)');
   const rows=[...section.querySelectorAll('.service-line')];
@@ -116,13 +116,11 @@ export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=
   placeMedia();
   const setActive=index=>{
     if(index===active)return;
-    if(projectPanels&&notes[active]?.contains(document.activeElement))buttons[active].focus({preventScroll:true});
     active=index;
     section.dataset.active=rows[index]?.dataset.service??'none';
     buttons.forEach((button,i)=>{
       button.setAttribute('aria-expanded',String(i===index));
       notes[i].setAttribute('aria-hidden',String(i!==index));
-      if(projectPanels)notes[i].inert=i!==index;
     });
   };
   const clearFold=({keepCopy=false}={})=>{
@@ -259,7 +257,6 @@ export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=
   };
   const evaluatePhone=(movement,{initial=false}={})=>{
     if(!mobile.matches||reduced||motion?.paused||fold)return;
-    if(projectPanels&&notes[active]?.contains(document.activeElement))return;
     if(held>=0){
       const rect=rows[held].getBoundingClientRect();
       if(rect.bottom<=0||rect.top>=innerHeight)held=-1;
@@ -308,7 +305,7 @@ export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=
   }
   const sync=()=>{
     paint=0;
-    if(mobileOnly||mobile.matches||reduced||motion?.paused||fold)return;
+    if(mobile.matches||reduced||motion?.paused||fold)return;
     const y=window.scrollY,delta=y-desktopY;
     if(Math.abs(delta)<2)return;
     desktopY=y;
@@ -355,8 +352,7 @@ export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=
     button.addEventListener('click',()=>{
       if(mobile.matches){
         held=i;
-        swap(active===i?-1:i,{measure:()=>button.getBoundingClientRect().top,
-          animate:projectPanels&&!reduced&&!motion?.paused,movement:active>i?-1:1});
+        swap(active===i?-1:i,{measure:()=>button.getBoundingClientRect().top});
         return;
       }
       desktopHeld=i;

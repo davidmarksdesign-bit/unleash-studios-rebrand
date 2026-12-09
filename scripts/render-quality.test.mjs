@@ -16,3 +16,17 @@ test('caps the pixel count and never exceeds the native pixel density',()=>{
   }
   assert.equal(renderRatio({...phone,dpr:1,moving:false}),1);
 });
+
+test('swiping through Services reduces only the mobile moving buffer',()=>{
+  assert.equal(renderRatio({...phone,moving:true,servicesVisible:true}),1.35);
+  assert.equal(renderRatio({...phone,moving:true,servicesVisible:false}),1.75);
+  assert.equal(renderRatio({...phone,moving:false,servicesVisible:true}),renderRatio({...phone,moving:false}));
+  assert.equal(renderRatio({...phone,mobile:false,moving:true,servicesVisible:true}),1.7);
+});
+
+test('the folding interval lowers mobile 3D render cost without altering settled or desktop resolution',()=>{
+  assert.equal(renderRatio({...phone,moving:true,servicesVisible:true,folding:true}),1.10);
+  assert.equal(renderRatio({...phone,moving:true,servicesVisible:true,folding:false}),1.35);
+  assert.equal(renderRatio({...phone,mobile:false,moving:true,folding:true}),1.7);
+  assert.ok(renderRatio({...phone,moving:false,folding:false})>2.4);
+});

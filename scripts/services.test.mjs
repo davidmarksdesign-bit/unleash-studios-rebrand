@@ -95,6 +95,7 @@ test('phone disclosures keep their single-column reading layout',()=>{
   assert.match(css,/\.service-line,\.service-line:not\(:last-child\)\{\s*display:flex;flex-direction:column/);
   assert.match(css,/\.service-media\{display:none;order:1;height:auto;width:100%/);
   assert.match(css,/\.service-note \.service-individual,\.service-individual-list\{order:2\}/);
+  assert.match(css,/\.service-line:has\(button\[aria-expanded="true"\]\) \.service-media figure\{\s*opacity:1;visibility:visible/);
 });
 
 function phoneHarness({reduced=false}={},check){
@@ -123,43 +124,60 @@ function phoneHarness({reduced=false}={},check){
   try{
     mountServices(section,{reduced,onLayoutChange:()=>reflows++});
     run();
-    check({rows,section,scroll,offsets,getReflows:()=>reflows,tap:i=>{rows[i].button.handlers.click();run();}});
+    check({rows,scroll,offsets,opened:()=>rows.filter(r=>r.button.attrs['aria-expanded']==='true').map(r=>r.dataset.service),getReflows:()=>reflows,tap:i=>{rows[i].button.handlers.click();run();}});
   }finally{
     for(const [name,descriptor] of originals){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];}
   }
 }
 
-test('phone scroll opens at 55% height, keeps the whole panel readable, and anchors the next heading',()=>{
-  phoneHarness({},({rows,section,scroll,offsets,getReflows})=>{
-    scroll(209);assert.equal(section.dataset.active,'none');
-    scroll(210);assert.equal(section.dataset.active,'strategy');
-    scroll(1481);assert.equal(section.dataset.active,'strategy');
-    scroll(1490);assert.equal(section.dataset.active,'design');
+test('Strategy opens at 55vh; Design and Development open at 60vh while the previous offer remains readable',()=>{
+  phoneHarness({},({rows,opened,scroll,offsets,getReflows})=>{
+    scroll(209);assert.deepEqual(opened(),[]);
+    scroll(210);assert.deepEqual(opened(),['strategy']);
+    scroll(1001);assert.deepEqual(opened(),['strategy']);
+    scroll(1002);assert.equal(rows[1].getBoundingClientRect().top,480);
+    assert.deepEqual(opened(),['strategy','design']);
+    assert.deepEqual(rows.map(r=>r.note.attrs['aria-hidden']),['false','false','true']);
+    scroll(1481);assert.deepEqual(opened(),['strategy','design']);
+    scroll(1490);assert.deepEqual(opened(),['design']);
     assert.deepEqual(offsets,[-700]);
     assert.equal(rows[1].getBoundingClientRect().top,-8);
-    assert.deepEqual(rows.map(r=>r.note.attrs['aria-hidden']),['true','false','true']);
-    assert.equal(getReflows(),3);
-    scroll(1650);assert.equal(section.dataset.active,'development');
-    scroll(1800);assert.equal(section.dataset.active,'none');
+    scroll(1133);assert.deepEqual(opened(),['design']);
+    scroll(1134);assert.equal(rows[2].getBoundingClientRect().top,480);
+    assert.deepEqual(opened(),['design','development']);
+    scroll(1620);assert.deepEqual(opened(),['development']);
+    assert.deepEqual(offsets,[-700,-700]);
+    assert.equal(rows[2].getBoundingClientRect().top,-6);
+    assert.equal(getReflows(),5);
   });
 });
 
 test('mobile tap overrides auto-open until the row leaves view',()=>{
-  phoneHarness({},({section,scroll,tap})=>{
-    scroll(210);assert.equal(section.dataset.active,'strategy');
-    tap(0);assert.equal(section.dataset.active,'none');
-    scroll(240);assert.equal(section.dataset.active,'none');
-    scroll(790);assert.equal(section.dataset.active,'design');
-    scroll(0);assert.equal(section.dataset.active,'design');
-    scroll(-30);assert.equal(section.dataset.active,'none');
-    scroll(210);assert.equal(section.dataset.active,'strategy');
+  phoneHarness({},({opened,scroll,tap})=>{
+    scroll(210);assert.deepEqual(opened(),['strategy']);
+    tap(0);assert.deepEqual(opened(),[]);
+    scroll(240);assert.deepEqual(opened(),[]);
+    scroll(790);assert.deepEqual(opened(),['design']);
+    scroll(0);assert.deepEqual(opened(),['design']);
+    scroll(-30);assert.deepEqual(opened(),[]);
+    scroll(210);assert.deepEqual(opened(),['strategy']);
+  });
+});
+
+test('tapping the next service when both are open keeps the tapped heading in place',()=>{
+  phoneHarness({},({opened,rows,scroll,tap,offsets})=>{
+    scroll(210);scroll(1002);
+    tap(1);
+    assert.deepEqual(opened(),[]);
+    assert.deepEqual(offsets,[-700]);
+    assert.equal(rows[1].getBoundingClientRect().top,480);
   });
 });
 
 test('reduced motion leaves phone services tap-only',()=>{
-  phoneHarness({reduced:true},({section,scroll,tap})=>{
-    scroll(210);assert.equal(section.dataset.active,'none');
-    tap(1);assert.equal(section.dataset.active,'design');
-    scroll(1800);assert.equal(section.dataset.active,'design');
+  phoneHarness({reduced:true},({opened,scroll,tap})=>{
+    scroll(210);assert.deepEqual(opened(),[]);
+    tap(1);assert.deepEqual(opened(),['design']);
+    scroll(1800);assert.deepEqual(opened(),['design']);
   });
 });

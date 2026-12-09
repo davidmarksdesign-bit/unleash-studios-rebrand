@@ -238,6 +238,9 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   .service-media{display:none;order:1;height:auto;width:100%;margin:17px 0 0}
   .service-line:has(button[aria-expanded="true"]) .service-media{display:block}
   .service-media figure{position:relative;inset:auto;translate:none;max-height:none;aspect-ratio:auto}
+  .service-line:has(button[aria-expanded="true"]) .service-media figure{
+    opacity:1;visibility:visible;transform:none;clip-path:inset(0);transition:none
+  }
   .service-media img{width:100%;height:auto;aspect-ratio:1.6;object-fit:cover}
   .service-media figcaption{font-size:9px;letter-spacing:.075em}
   .service-note .service-individual,.service-individual-list{order:2}

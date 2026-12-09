@@ -11,14 +11,16 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   const buttons=rows.map(row=>row.querySelector('button'));
   const notes=rows.map(row=>row.querySelector('.service-note'));
   let active=-1,zone=-1,paint=0,override=false,held=-1;
+  const phoneOpen=new Set();
+  const paintRow=(index,open)=>{
+    buttons[index].setAttribute('aria-expanded',String(open));
+    notes[index].setAttribute('aria-hidden',String(!open));
+  };
   const setActive=index=>{
     if(index===active)return;
     active=index;
     section.dataset.active=rows[index]?.dataset.service??'none';
-    buttons.forEach((button,i)=>{
-      button.setAttribute('aria-expanded',String(i===index));
-      notes[i].setAttribute('aria-hidden',String(i!==index));
-    });
+    buttons.forEach((_,i)=>paintRow(i,i===index));
   };
   const inView=({top,bottom})=>bottom>0&&top<innerHeight;
   // Keep the user's viewport stable when removing content they've scrolled past.
@@ -29,34 +31,33 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     const offset=measure()-before;
     if(Math.abs(offset)>1)window.scrollBy({top:offset,behavior:'instant'});
   };
-  const closePhone=()=>{
-    const row=rows[active];
-    const bounds=row.getBoundingClientRect();
-    if(bounds.bottom<=0){
-      preserve(()=>row.getBoundingClientRect().bottom,()=>setActive(-1));
-    }else setActive(-1);
-    requestAnimationFrame(onLayoutChange);
+  const setPhone=(index,open)=>{
+    if(open)phoneOpen.add(index);
+    else phoneOpen.delete(index);
+    paintRow(index,open);
   };
   const syncPhone=()=>{
-    if(held>=0){
-      if(inView(rows[held].getBoundingClientRect()))return;
-      held=-1;
+    if(held>=0&&!inView(rows[held].getBoundingClientRect()))held=-1;
+    let changed=false;
+    for(const index of phoneOpen){
+      const row=rows[index],bounds=row.getBoundingClientRect();
+      if(inView(bounds))continue;
+      if(bounds.bottom<=0){
+        preserve(()=>row.getBoundingClientRect().bottom,()=>setPhone(index,false));
+      }else setPhone(index,false);
+      changed=true;
     }
-    if(active>=0){
-      // Even a tall panel stays open until its last line has left the viewport.
-      if(inView(rows[active].getBoundingClientRect()))return;
-      closePhone();
+    if(held<0){
+      const next=buttons.findIndex((button,i)=>{
+        if(phoneOpen.has(i)||[...phoneOpen].some(index=>index>i))return false;
+        const {top,bottom}=button.getBoundingClientRect();
+        // Strategy retains its cue. Later headings open without waiting for
+        // the preceding panel's last lines to leave the screen.
+        return bottom>0&&top<=innerHeight*(i===0?.55:.60);
+      });
+      if(next>=0){setPhone(next,true);changed=true;}
     }
-    const next=rows.findIndex(row=>{
-      const {top,bottom}=row.getBoundingClientRect();
-      // An open panel may have pushed the next heading past the cue before
-      // it was safe to close. Reveal that heading if it is still visible.
-      return top<=innerHeight*.55&&bottom>0;
-    });
-    if(next>=0){
-      setActive(next);
-      requestAnimationFrame(onLayoutChange);
-    }
+    if(changed)requestAnimationFrame(onLayoutChange);
   };
   const sync=()=>{
     paint=0;
@@ -71,25 +72,34 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     button.addEventListener('click',()=>{
       if(isAutomatic())zone=serviceInFocus(rows.map(row=>row.getBoundingClientRect()),innerHeight*.57);
       override=true;
-      const next=active===i?-1:i;
-      if(!mobile.matches){setActive(next);return;}
+      if(!mobile.matches){setActive(active===i?-1:i);return;}
       held=i;
+      const open=!phoneOpen.has(i);
+      const update=()=>{
+        for(const index of phoneOpen)if(index!==i)setPhone(index,false);
+        setPhone(i,open);
+      };
       // Keep the tapped heading still when a panel above it closes.
-      if(active>=0&&active<i){
-        preserve(()=>button.getBoundingClientRect().top,()=>setActive(next));
-      }else setActive(next);
+      if([...phoneOpen].some(index=>index<i)){
+        preserve(()=>button.getBoundingClientRect().top,update);
+      }else update();
       requestAnimationFrame(onLayoutChange);
     });
   });
   section.addEventListener('keydown',event=>{
-    if(event.key==='Escape'&&active>=0){
-      override=true;
-      if(mobile.matches)held=active;
-      setActive(-1);
-      if(mobile.matches)requestAnimationFrame(onLayoutChange);
-    }
+    if(event.key!=='Escape')return;
+    if(mobile.matches){
+      const focused=rows.findIndex(row=>row.contains(event.target));
+      const index=phoneOpen.has(focused)?focused:Math.max(-1,...phoneOpen);
+      if(index>=0){
+        held=index;
+        setPhone(index,false);
+        requestAnimationFrame(onLayoutChange);
+      }
+    }else if(active>=0){override=true;setActive(-1);}
   });
   mobile.addEventListener('change',()=>{
+    for(const index of phoneOpen)setPhone(index,false);
     zone=-1;held=-1;override=false;setActive(-1);
     queue();requestAnimationFrame(onLayoutChange);
   });

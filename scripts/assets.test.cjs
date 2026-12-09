@@ -40,7 +40,7 @@ test('Clay Passage sits in the nav while the marquee keeps its drawn asterisks',
 
 test('portable geometry keeps its detail within the model download budget', () => {
   for (const [file,triangleCount,maxBytes] of [
-    ['imac.glb',97584,675000],['logo.glb',6456,65000]
+    ['imac.glb',75306,675000],['logo.glb',6456,65000]
   ]) {
     const glb = readFileSync(resolve(root,'assets',file));
     assert.ok(glb.length < maxBytes, file);
@@ -73,7 +73,7 @@ test('brand metadata uses static, absolute share URLs and the Clay on Paper Pass
 test('the web iMac includes the reference hardware and embedded speaker details', () => {
   const bytes = readFileSync(resolve(root, 'assets/imac.glb'));
   const schema = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
-  for (const name of ['Fold-down front support', 'Front clear rounded foot', 'Rear clear rounded foot', 'Inset Apple badge body face', 'Inset Apple badge leaf face', 'CRT Live Surface']) {
+  for (const name of ['Fold-down front support', 'Front clear rounded foot', 'Rear clear rounded foot', 'Inset Apple badge body face', 'Inset Apple badge leaf face', 'Face hardware · CD tray face', 'Face hardware · Pearl power button', 'CRT Live Surface']) {
     assert.ok(schema.nodes.some(n => n.name?.startsWith(name)), name);
   }
   assert.equal(schema.images.filter(i => i.name?.startsWith('Baked ') && i.mimeType === 'image/jpeg' && i.bufferView != null).length, 2);
@@ -135,6 +135,15 @@ function meshTris(g){
  const details=scene.children.find(o=>o.name.startsWith('G3_interior_and_exterior_details'));
  const speakers=details.children.filter(o=>o.material.name.startsWith('Bondi grille'));
  assert.equal(speakers.length,2);
+ const face=scene.children.filter(o=>o.name.startsWith('Face_hardware'));
+ assert.equal(face.length,8);
+ const tray=face.find(o=>o.name.includes('CD_tray_face'));
+ const button=face.find(o=>o.name.includes('Pearl_power_button'));
+ const trayV=meshTris(tray).flat(),buttonV=meshTris(button).flat();
+ assert.ok(Math.max(...trayV.map(p=>p[0]))<Math.min(...buttonV.map(p=>p[0])));
+ for(const g of face)for(const tri of meshTris(g))for(const p of [...tri, [0,1,2].map(k=>tri.reduce((sum,v)=>sum+v[k],0)/3)]){
+   assert.ok(p[2]-front(p[0],p[1])>.002,g.name+' crosses the front housing');
+ }
  for(const g of speakers){
   let min=Infinity,max=-Infinity,bad=0,n=0,miss=0;
   const tt=meshTris(g);assert.equal(tt.length,60);for(const [a,b,c] of tt){for(let i=0;i<=16;i++)for(let j=0;j<=16-i;j++){

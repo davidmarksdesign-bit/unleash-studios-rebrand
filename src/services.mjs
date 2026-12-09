@@ -2,6 +2,8 @@
 // until the gesture settles so viewport anchoring cannot fight momentum.
 export const PHONE_SETTLE_MS=110;
 const PHONE_FORWARD_SETTLE_MS=78;
+export const PHONE_FORWARD_CUE=.50;
+const FOLD_EASE='cubic-bezier(.42,0,.25,1)';
 export const PHONE_OPEN_MS=460, PHONE_CLOSE_MS=370;
 const PHONE_SCROLL_DEADBAND=12;
 
@@ -10,7 +12,7 @@ export function serviceInFocus(rows,y) {
 }
 
 export function phoneNextService(heads,active,height,direction,held=-1) {
-  const forward=i=>height*(i===0?.55:.66);
+  const forward=i=>height*(i===0?.55:PHONE_FORWARD_CUE);
   if(direction>0){
     if(active<0)return heads.findIndex(({top,bottom},i)=>i!==held&&top<=forward(i)&&bottom>0);
     const i=active+1,next=heads[i];
@@ -31,15 +33,10 @@ export function forwardHeadingAnchor(top,height){
   return top<height*.29?height*.34:top;
 }
 
-function ease(progress){
-  const t=Math.max(0,Math.min(1,progress));
-  return t*t*(3-2*t);
-}
-
-export function phoneFoldAt(ms,openHeight,closeHeight){
+export function phoneFoldPlan(openHeight,closeHeight){
   return {
-    open:openHeight*ease(ms/PHONE_OPEN_MS),
-    close:closeHeight*(1-ease(ms/PHONE_CLOSE_MS))
+    opening:['0px',openHeight+'px'],closing:[closeHeight+'px','0px'],
+    balance:['0px',closeHeight+'px']
   };
 }
 
@@ -52,7 +49,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   const media=rows.map(row=>row.querySelector('.service-media'));
   let active=-1,zone=-1,paint=0,override=false,held=-1;
   let timer=0,touching=false,settledY=window.scrollY,forwardPaint=0,pendingForward=-1;
-  let fold=null,foldFrame=0;
+  let fold=null;
   const placeMedia=()=>{
     rows.forEach((row,i)=>{
       if(!media[i])return;
@@ -85,55 +82,42 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   };
   const clearFold=()=>{
     if(!fold)return;
-    if(foldFrame)cancelAnimationFrame(foldFrame);
-    foldFrame=0;
-    for(const note of [fold.incoming,fold.outgoing]){
+    const current=fold;fold=null;
+    for(const animation of current.animations){
+      animation.onfinish=null;
+      animation.cancel();
+    }
+    current.spacer?.remove();
+    for(const note of [current.incoming,current.outgoing]){
       if(!note)continue;
       delete note.dataset.phoneFold;
       note.style.height='';
     }
-    fold=null;
   };
-  const pauseFold=()=>{
-    if(!fold)return;
-    if(foldFrame)cancelAnimationFrame(foldFrame);
-    foldFrame=0;
-    fold.started=null;
-    fold.originY=window.scrollY;
-    fold.originClose=fold.visibleClose;
-    // The new gesture sets its own reading position.
-    fold.anchorDelta=0;
-  };
-  const tickFold=time=>{
-    foldFrame=0;
-    const f=fold;
-    if(!f||touching)return;
-    if(f.started===null)f.started=time-f.elapsed;
-    f.elapsed=time-f.started;
-    const {open,close}=phoneFoldAt(f.elapsed,f.openHeight,f.closeHeight);
-    f.incoming.style.height=open.toFixed(2)+'px';
-    if(f.outgoing)f.outgoing.style.height=close.toFixed(2)+'px';
-    f.visibleClose=close;
-    // Only closing content above the next heading affects its position.
-    // Move the reading anchor by precisely the height removed this frame.
-    const target=f.originY+close-f.originClose+f.anchorDelta*ease(f.elapsed/PHONE_OPEN_MS);
-    if(Math.abs(window.scrollY-target)>1){
-      f.expectedY=target;
-      window.scrollTo({top:target,behavior:'instant'});
-    }
-    f.expectedY=window.scrollY;
-    if(f.elapsed<PHONE_OPEN_MS)foldFrame=requestAnimationFrame(tickFold);
-    else{
-      clearFold();
-      settledY=window.scrollY;
-      requestAnimationFrame(onLayoutChange);
-    }
+  const finishFold=()=>{
+    if(!fold?.done)return;
+    const {heading,anchor}=fold,top=heading.getBoundingClientRect().top;
+    // Resize exactly once after the paired animations. The temporary spacer
+    // has offset every lost pixel above the incoming heading until now.
+    clearFold();
+    const target=anchor===null?top:Math.max(top,anchor);
+    const offset=heading.getBoundingClientRect().top-target;
+    if(Math.abs(offset)>1)window.scrollTo({top:window.scrollY+offset,behavior:'instant'});
+    settledY=window.scrollY;
+    requestAnimationFrame(onLayoutChange);
   };
   const smoothForward=(index,top,anchor)=>{
     const incoming=notes[index],outgoing=notes[active];
     const body=incoming.querySelector?.('.service-note-body');
-    if(!body||reduced||motion?.paused)return false;
+    if(!body||!incoming.animate||typeof document==='undefined'||reduced||motion?.paused)return false;
+    clearTimeout(timer);timer=0;pendingForward=-1;
     const closeHeight=outgoing?.getBoundingClientRect().height??0;
+    const spacer=closeHeight>0?document.createElement('div'):null;
+    if(spacer){
+      spacer.className='service-fold-balance';
+      spacer.setAttribute('aria-hidden','true');
+      section.prepend(spacer);
+    }
     if(outgoing){
       outgoing.dataset.phoneFold='closing';
       outgoing.style.height=closeHeight+'px';
@@ -142,28 +126,28 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     incoming.style.height='0px';
     setActive(index);
     const openHeight=body.scrollHeight;
-    if(!openHeight){
-      for(const note of [incoming,outgoing]){
-        if(note){delete note.dataset.phoneFold;note.style.height='';}
-      }
-      return false;
-    }
-    fold={incoming,outgoing,openHeight,closeHeight,visibleClose:closeHeight,originClose:closeHeight,
-      originY:window.scrollY,expectedY:window.scrollY,anchorDelta:top-anchor,elapsed:0,started:null};
-    foldFrame=requestAnimationFrame(tickFold);
+    const state={incoming,outgoing,spacer,heading:buttons[index],anchor:anchor!==top?anchor:null,animations:[],done:false};
+    fold=state;
+    if(!openHeight){clearFold();return false;}
+    const plan=phoneFoldPlan(openHeight,closeHeight);
+    const animate=(el,height,duration)=>el.animate({height},{duration,easing:FOLD_EASE,fill:'forwards'});
+    if(spacer)state.animations.push(animate(outgoing,plan.closing,PHONE_CLOSE_MS),animate(spacer,plan.balance,PHONE_CLOSE_MS));
+    const reveal=animate(incoming,plan.opening,PHONE_OPEN_MS);
+    state.animations.push(reveal);
+    const start=document.timeline?.currentTime;
+    if(Number.isFinite(start))for(const animation of state.animations)animation.startTime=start;
+    reveal.onfinish=()=>{
+      if(fold!==state)return;
+      state.done=true;
+      if(spacer)waitForQuiet();
+      else if(!touching)finishFold();
+    };
     return true;
   };
   const settlePhone=(initial=false)=>{
     timer=0;
     if(!mobile.matches||reduced||touching||motion?.paused)return;
-    if(fold){
-      if(!foldFrame){
-        fold.originY=fold.expectedY=window.scrollY;
-        fold.originClose=fold.visibleClose;
-        foldFrame=requestAnimationFrame(tickFold);
-      }
-      return;
-    }
+    if(fold){finishFold();return;}
     const delta=window.scrollY-settledY;
     if(!initial&&Math.abs(delta)<PHONE_SCROLL_DEADBAND)return;
     settledY=window.scrollY;
@@ -211,20 +195,24 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   };
   const scanForward=()=>{
     forwardPaint=0;
-    if(!mobile.matches||motion?.paused||window.scrollY-settledY<PHONE_SCROLL_DEADBAND)return;
+    if(fold||!mobile.matches||motion?.paused||window.scrollY-settledY<PHONE_SCROLL_DEADBAND)return;
     const i=active+1,button=buttons[i];
     if(!button||i===held)return;
     const {top,bottom}=button.getBoundingClientRect();
-    if(top<=innerHeight*(i===0?.55:.66)&&bottom>0)pendingForward=i;
+    const line=innerHeight*(i===0?.55:PHONE_FORWARD_CUE);
+    if(top<=line&&bottom>0){
+      pendingForward=i;
+      // At normal scroll speed the reveal begins at the line, without
+      // waiting for release. A fast swipe can still use the settled path.
+      if(top>=innerHeight*.34){
+        section.dataset.phoneForward='true';
+        smoothForward(i,top,top);
+      }
+    }
   };
   const scroll=()=>{
     if(!mobile.matches){queue();return;}
-    if(fold){
-      if(Math.abs(window.scrollY-fold.expectedY)>3){
-        pauseFold();waitForQuiet();
-      }
-      return;
-    }
+    if(fold){if(fold.done)waitForQuiet();return;}
     if(!forwardPaint)forwardPaint=requestAnimationFrame(scanForward);
     waitForQuiet();
   };
@@ -270,7 +258,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     addEventListener('resize',()=>{if(!mobile.matches)queue();});
     addEventListener('touchstart',()=>{
       if(!mobile.matches)return;
-      touching=true;pendingForward=-1;pauseFold();clearTimeout(timer);timer=0;
+      touching=true;pendingForward=-1;if(fold)fold.anchor=null;clearTimeout(timer);timer=0;
     },{passive:true});
     const release=event=>{
       if(!mobile.matches||event.touches.length)return;

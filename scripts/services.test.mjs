@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {serviceInFocus,phoneNextService,forwardHeadingAnchor,phoneFoldAt,PHONE_CLOSE_MS,PHONE_OPEN_MS,mountServices} from '../src/services.mjs';
+import {serviceInFocus,phoneNextService,forwardHeadingAnchor,phoneFoldPlan,PHONE_CLOSE_MS,PHONE_OPEN_MS,mountServices} from '../src/services.mjs';
 import {readFileSync} from 'node:fs';
 test('service zones open and close in both scroll directions',()=>{
   const rows=[{top:100,bottom:214},{top:214,bottom:328},{top:328,bottom:442}];
@@ -99,7 +99,8 @@ function phoneHarness({reduced=false,animated=false}={},check){
   const originals=new Map();
   const inject=(name,value)=>{originals.set(name,Object.getOwnPropertyDescriptor(globalThis,name));Object.defineProperty(globalThis,name,{configurable:true,writable:true,value});};
   const frames=[],listeners={},timers=new Map(),offsets=[],canceled=new Set();
-  let now=0;
+  let now=0,spacer=null;
+  const animations=[];
   let y=0,id=0,refreshes=0;
   inject('innerHeight',800);
   inject('matchMedia',()=>({matches:true,addEventListener(){}}));
@@ -114,22 +115,38 @@ function phoneHarness({reduced=false,animated=false}={},check){
   const part=()=>({attrs:{},handlers:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,v){this.handlers[k]=v;}});
   const rows=['strategy','design','development'].map((service,i)=>{
     const button=part(),note={...part(),style:{},dataset:{}};
-    const height=row=>row.note.style.height?Number.parseFloat(row.note.style.height)
+    const height=row=>row.note.actual!==undefined?row.note.actual:row.note.style.height?Number.parseFloat(row.note.style.height)
       :row.button.attrs['aria-expanded']==='true'?700:0;
     if(animated){
       note.querySelector=()=>({scrollHeight:700});
       note.getBoundingClientRect=()=>({height:height(rows[i])});
+      note.animate=function(k,o){return animate(this,k,o);};
     }
     const getBoundingClientRect=()=>{
-      const top=650+i*132-y+rows.slice(0,i).reduce((sum,row)=>sum+height(row),0);
+      const top=650+i*132-y+(spacer?.actual??0)+rows.slice(0,i).reduce((sum,row)=>sum+height(row),0);
       return {top,bottom:top+132+height(rows[i])};
     };
     button.getBoundingClientRect=()=>{const {top}=getBoundingClientRect();return {top,bottom:top+44};};
     return {dataset:{service},button,note,getBoundingClientRect,querySelector:s=>s==='button'?button:s==='.service-note'?note:null};
   });
-  const section={...part(),dataset:{},querySelectorAll:()=>rows};
+  const animate=(el,{height},{duration})=>{
+    const from=parseFloat(height[0]),to=parseFloat(height[1]);
+    el.actual=from;
+    const action={startTime:now,el,from,to,duration,done:false,cancel(){this.done=true;delete el.actual;}};
+    animations.push(action);return action;
+  };
+  const section={...part(),dataset:{},querySelectorAll:()=>rows,prepend(node){spacer=node;}};
+  if(animated)inject('document',{timeline:{get currentTime(){return now;}},createElement(){
+    return {...part(),animate(k,o){return animate(this,k,o);},remove(){if(spacer===this)spacer=null;}};
+  }});
   const frame=(ms=16)=>{
     now+=ms;
+    for(const a of animations){
+      if(a.done)continue;
+      const p=Math.min(1,(now-a.startTime)/a.duration);
+      a.el.actual=a.from+(a.to-a.from)*p;
+      if(p===1){a.done=true;a.onfinish?.();}
+    }
     for(const entry of frames.splice(0))if(!canceled.has(entry.id))entry.fn(now);
   };
   const paint=()=>{if(animated){frame();return;}while(frames.length)frame();};
@@ -148,19 +165,19 @@ function phoneHarness({reduced=false,animated=false}={},check){
 test('phone accordion waits for the swipe and momentum, then collapses the old panel around the incoming heading',()=>{
   phoneHarness({},({section,rows,scroll,touch,release,settle,offsets,y,timerCount,getRefreshes})=>{
     scroll(210);assert.equal(section.dataset.active,'strategy');
-    touch();scroll(1002,false);settle();
+    touch();scroll(1082,false);settle();
     assert.equal(section.dataset.active,'strategy');
     assert.equal(timerCount(),0);
-    release();scroll(1020,false);
+    release();scroll(1100,false);
     assert.equal(section.dataset.active,'strategy');
     assert.equal(timerCount(),1);
     settle();
     assert.equal(section.dataset.active,'design');
     assert.deepEqual(rows.map(row=>row.button.attrs['aria-expanded']),['false','true','false']);
     assert.equal(rows[0].getBoundingClientRect().bottom-rows[0].getBoundingClientRect().top,132);
-    assert.equal(rows[1].button.getBoundingClientRect().top,462);
+    assert.equal(rows[1].button.getBoundingClientRect().top,382);
     assert.deepEqual(offsets,[-700]);
-    assert.equal(y(),320);
+    assert.equal(y(),400);
     settle();
     assert.equal(section.dataset.active,'design');
     assert.equal(getRefreshes(),2);
@@ -169,9 +186,9 @@ test('phone accordion waits for the swipe and momentum, then collapses the old p
 
 test('reversing scroll reopens the prior service once without reversing the correction',()=>{
   phoneHarness({},({section,rows,scroll,settle,offsets})=>{
-    scroll(210);scroll(1002);scroll(1134);
+    scroll(210);scroll(1082);scroll(1214);
     assert.equal(section.dataset.active,'development');
-    scroll(431);assert.equal(section.dataset.active,'development');
+    scroll(511);assert.equal(section.dataset.active,'development');
     scroll(416);assert.equal(section.dataset.active,'design');
     assert.equal(rows[1].button.getBoundingClientRect().top,366);
     scroll(298);assert.equal(section.dataset.active,'strategy');
@@ -200,12 +217,12 @@ test('reduced motion is tap-only and still enforces one genuinely collapsed pane
 test('forward handoff catches Design and Development even if the swipe ends above the heading',()=>{
   phoneHarness({},({section,rows,scroll,touch,release,settle})=>{
     scroll(210);assert.equal(section.dataset.active,'strategy');
-    touch();scroll(955,false); // Design reaches the earlier 66vh line.
+    touch();scroll(1082,false); // Design reaches the 50vh line.
     scroll(1535,false); // Momentum goes past the heading.
     release();settle();
     assert.equal(section.dataset.active,'design');
     assert.equal(rows[1].button.getBoundingClientRect().top,272);
-    touch();scroll(1100,false);
+    touch();scroll(1214,false);
     scroll(1655,false);
     release();settle();
     assert.equal(section.dataset.active,'development');
@@ -216,45 +233,30 @@ test('forward handoff catches Design and Development even if the swipe ends abov
   assert.equal(forwardHeadingAnchor(92,800),272);
 });
 
-test('the height curves ease in and out, and the previous panel reaches zero first',()=>{
-  assert.deepEqual(phoneFoldAt(0,700,700),{open:0,close:700});
-  const before=phoneFoldAt(20,700,700),later=phoneFoldAt(40,700,700);
-  assert.ok(before.open<later.open-before.open);
-  const handoff=phoneFoldAt(PHONE_CLOSE_MS,700,700);
-  assert.equal(handoff.close,0);
-  assert.ok(handoff.open>600&&handoff.open<700);
-  assert.deepEqual(phoneFoldAt(PHONE_OPEN_MS,700,700),{open:700,close:0});
-});
 
-test('the actual downward fold eases both heights while holding the incoming heading',()=>{
-  phoneHarness({animated:true},({section,rows,scroll,frame,getRefreshes})=>{
-    scroll(210);frame(PHONE_OPEN_MS);frame();
-    assert.equal(section.dataset.active,'strategy');
-    scroll(1002);
-    assert.equal(rows[0].note.style.height,'700.00px');
-    assert.equal(rows[1].note.style.height,'0.00px');
-    frame(150);
-    assert.ok(parseFloat(rows[0].note.style.height)<700);
-    assert.ok(parseFloat(rows[1].note.style.height)>0);
-    assert.ok(Math.abs(rows[1].button.getBoundingClientRect().top-480)<1.2);
-    frame(400);frame();
-    assert.equal(rows[0].note.style.height,'');
-    assert.equal(rows[1].note.style.height,'');
-    assert.deepEqual(rows.map(row=>row.note.attrs['aria-hidden']),['true','false','true']);
-    assert.ok(Math.abs(rows[1].button.getBoundingClientRect().top-480)<1.2);
-    assert.equal(getRefreshes(),2);
+test('the balancing height always animates by the same amount as the close removes',()=>{
+  assert.deepEqual(phoneFoldPlan(520,700),{
+    opening:['0px','520px'],closing:['700px','0px'],balance:['0px','700px']
   });
 });
 
-test('touching again freezes an in-progress fold until the next swipe settles',()=>{
-  phoneHarness({animated:true},({rows,scroll,touch,release,settle,frame,offsets})=>{
-    scroll(210);frame(PHONE_OPEN_MS);frame();
-    scroll(1002);frame(100);
-    const height=rows[0].note.style.height, count=offsets.length;
-    touch();scroll(930,false);frame(500);
-    assert.equal(rows[0].note.style.height,height);
-    assert.equal(offsets.length,count);
-    release();settle();frame(PHONE_OPEN_MS);
-    assert.equal(rows[0].note.style.height,'');
+test('a real fold starts at the midpoint during touch, not at release',()=>{
+  phoneHarness({animated:true},({section,rows,scroll,touch,release,settle,frame,offsets})=>{
+    scroll(210);frame(PHONE_OPEN_MS);settle();
+    assert.equal(section.dataset.active,'strategy');
+    touch();scroll(1081,false);assert.equal(section.dataset.active,'strategy');
+    scroll(1082,false);assert.equal(section.dataset.active,'design');
+    assert.equal(rows[1].button.getBoundingClientRect().top,400);
+    frame(130);
+    assert.ok(rows[0].note.actual<700&&rows[0].note.actual>0);
+    assert.ok(rows[1].note.actual>0);
+    assert.equal(rows[1].button.getBoundingClientRect().top,400);
+    assert.deepEqual(offsets,[]);
+    frame(PHONE_CLOSE_MS);
+    assert.deepEqual(offsets,[]);
+    release();settle();
+    assert.deepEqual(offsets,[-700]);
+    assert.equal(rows[1].button.getBoundingClientRect().top,400);
+    assert.deepEqual(rows.map(row=>row.note.attrs['aria-hidden']),['true','false','true']);
   });
 });

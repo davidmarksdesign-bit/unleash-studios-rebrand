@@ -260,6 +260,7 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   }
 }
 @media(max-width:650px){
+  .service-fold-balance{height:0;pointer-events:none;overflow:hidden}
   .service-note[data-phone-fold]{
     grid-template-rows:1fr;overflow:hidden;visibility:visible;
     opacity:1;transform:none;transition:none

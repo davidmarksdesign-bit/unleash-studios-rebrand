@@ -4,10 +4,15 @@
   "private": true,
   "scripts": {
     "build": "esbuild src/app.js --bundle --format=esm --minify --outfile=public/app.js",
-    "check": "node --test scripts/assets.test.cjs",
+    "check": "node --test scripts/assets.test.cjs scripts/marquee.test.mjs",
     "dev": "python3 -m http.server 4173 --directory public",
     "portable": "python3 src/portable.py"
   },
-  "dependencies": { "gsap": "3.15.1", "three": "0.187.0" },
-  "devDependencies": { "esbuild": "0.28.2" }
+  "dependencies": {
+    "gsap": "3.15.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
 }

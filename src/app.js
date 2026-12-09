@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { mountMarquees } from './marquee.mjs';
 gsap.registerPlugin(ScrollTrigger);
 
 const model=document.getElementById('model');
@@ -14,12 +15,18 @@ const contact=document.querySelector('#contact');
 const callLink=contact.querySelector('.call-link');
 const word=document.querySelector('.word-track');
 const finePointer=matchMedia('(any-hover: hover) and (any-pointer: fine)');
-const marqueeSpeed=100; // CSS pixels/sec, matching the Happy Lemon desktop headline.
-const projects=document.querySelector('.project-band>div');
+const projects=document.querySelector('.project-track');
 const modes=new URLSearchParams(location.search);
 const thumb=modes.has('thumb');
+const motion=(!thumb&&!reduced.matches)
+  ?mountMarquees({hero,word,projects,button:pauseButton})
+  :null;
+reduced.addEventListener('change',()=>location.reload());
 
-if (reduced.matches && !thumb) document.body.classList.add('static');
+if (reduced.matches && !thumb) {
+  document.body.classList.add('static');
+  projects?.parentElement.setAttribute('tabindex','0');
+}
 else start().catch(error=>{
   console.warn('Using the static iMac poster:',error.message);
   document.body.classList.add('static');
@@ -150,34 +157,9 @@ async function start(){
     liftPixels=(onlineHeight-document.querySelector('.mast').offsetHeight)*finalLift/(2*baseDistance*Math.tan(T.MathUtils.degToRad(camera.fov/2)));
   }
   const narrow=()=>model.clientWidth<651;
-  let paused=false, heroVisible=true, modelVisible=true, last=0, logoTime=0, raf, baseDistance=5;
-  let pointer=null, heroTop=0, heroLeft=0, marquee=null, duration=0;
+  let paused=false, modelVisible=true, last=0, logoTime=0, raf, baseDistance=5;
+  let pointer=null, heroTop=0, heroLeft=0;
   const projected=new T.Vector3();
-  function syncMarquee(){
-    if(!marquee)return;
-    if(paused||!heroVisible||document.hidden)marquee.pause();
-    else marquee.play();
-  }
-  function buildMarquee(){
-    if(thumb)return;
-    const tile=word.firstElementChild;
-    const width=tile.getBoundingClientRect().width;
-    if(!width)return;
-    const tileCount=Math.ceil(hero.clientWidth/width)+2;
-    while(word.children.length<tileCount)word.append(tile.cloneNode(true));
-    while(word.children.length>tileCount)word.lastElementChild.remove();
-    const phase=marquee&&duration?(Number(marquee.currentTime)||0)%duration/duration:.07*hero.clientWidth/width;
-    marquee?.cancel();
-    // Slower on phone so the moving typography does not outrun the smaller viewport.
-    const speed=Math.min(marqueeSpeed,Math.max(55,hero.clientWidth*.16));
-    duration=width/speed*1000;
-    marquee=word.animate(
-      [{transform:'translateX(0)'},{transform:`translateX(-${width}px)`}],
-      {duration,iterations:Infinity,easing:'linear'}
-    );
-    marquee.currentTime=phase*duration;
-    syncMarquee();
-  }
   const updateHeroBounds=()=>{
     const box=model.getBoundingClientRect();
     heroTop=box.top;heroLeft=box.left;
@@ -198,8 +180,10 @@ async function start(){
       const edgeY=Math.min(pointer.y,innerHeight-pointer.y)/Math.max(1,innerHeight);
       const edge=T.MathUtils.smoothstep(edgeX,0,.105)*T.MathUtils.smoothstep(edgeY,0,.095);
       const strength=radial*edge*(1-.68*Math.sin(Math.PI*spin));
-      yaw=dx*.53*strength/(1+.28*Math.abs(dx));
-      pitch=dy*.43*strength/(1+.28*Math.abs(dy));
+      // Positive yaw faces right and positive pitch faces down from this camera.
+      // Reverse both offsets so the Mac leans away, keeping the existing falloff.
+      yaw=-dx*.53*strength/(1+.28*Math.abs(dx));
+      pitch=-dy*.43*strength/(1+.28*Math.abs(dy));
     }
     const response=(Math.abs(yaw)+Math.abs(pitch))>.001?15:12;
     aim.rotation.y=T.MathUtils.damp(aim.rotation.y,yaw,response,dt);
@@ -220,7 +204,6 @@ async function start(){
     camera.lookAt(0,-.06,0);camera.updateProjectionMatrix();
     updateHeroBounds();
     measureLanding();
-    buildMarquee();
     if(paused||thumb) render(0);
   }
   function render(dt,aimDt=dt){
@@ -271,23 +254,15 @@ async function start(){
     raf=requestAnimationFrame(frame);
   }
   new ResizeObserver(resize).observe(model);
-  const visibility=new IntersectionObserver(entries=>{
-    for(const entry of entries){
-      if(entry.target===hero)heroVisible=entry.isIntersecting;
-      else {
-        modelVisible=entry.isIntersecting;
-        if(!modelVisible)pointer=null;
-      }
-    }
-    syncMarquee();
+  const visibility=new IntersectionObserver(([entry])=>{
+    modelVisible=entry.isIntersecting;
+    if(!modelVisible)pointer=null;
   });
-  visibility.observe(hero);
   visibility.observe(model);
   if(thumb){const pose=Number(modes.get('thumb'));m.p=Number.isFinite(pose)?gsap.utils.clamp(0,1,pose):0;}
   resize();render(0);
   model.dataset.ready='true';
   if(thumb)return;
-  pauseButton.hidden=false;
   const clearPointer=()=>{pointer=null;};
   const trackPointer=event=>{
     if(event.pointerType==='touch'||!finePointer.matches){clearPointer();return;}
@@ -305,11 +280,9 @@ async function start(){
   finePointer.addEventListener('change',clearPointer,eventOptions);
   addEventListener('blur',clearPointer,eventOptions);
   addEventListener('scroll',updateHeroBounds,{passive:true});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearPointer();syncMarquee();});
-  document.fonts.ready.then(()=>{measureLanding();buildMarquee();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearPointer();});
+  document.fonts.ready.then(measureLanding);
   const flip=gsap.to(m,{p:1,ease:'none',scrollTrigger:{start:0,end:'max',scrub:.34}});
-  const projectsDrift=gsap.to(projects,{x:'+=29vw',ease:'none',
-    scrollTrigger:{trigger:contact,start:0,end:'top 40%',scrub:true,invalidateOnRefresh:true}});
   const callTheme={progress:0};
   const paintCall=()=>{
     const blend=callTheme.progress;
@@ -335,10 +308,9 @@ async function start(){
     contact:1,ease:'power1.inOut',
     scrollTrigger:{trigger:contact,start:'top bottom',end:'top 38%',scrub:true}
   });
-  const motionTweens=[flip,projectsDrift,contactFraming];
+  const motionTweens=[flip,contactFraming];
   function updatePause(value){
-    paused=value;pauseButton.setAttribute('aria-pressed',String(value));pauseButton.title=value?'Resume motion':'Pause motion';
-    syncMarquee();
+    paused=value;
     if(value){
       clearPointer();
       for(const tween of motionTweens){tween.scrollTrigger.disable(false);tween.pause();}
@@ -349,14 +321,14 @@ async function start(){
       ScrollTrigger.refresh();
     }
   }
-  pauseButton.addEventListener('click',()=>updatePause(!paused));
-  reduced.addEventListener('change',()=>location.reload());
+  const stopSyncingPause=motion?.subscribe(updatePause);
+  if(motion?.paused)updatePause(true);
   canvas.addEventListener('webglcontextlost',()=>{
     for(const tween of motionTweens){tween.scrollTrigger.kill();tween.kill();}
     themeTrigger.kill();contactShift.kill();
-    pointerListeners.abort();
-    delete document.body.dataset.scrollTheme;document.body.style.removeProperty('--page-mint');document.body.style.removeProperty('--mint-opacity');visibility.disconnect();marquee?.cancel();cancelAnimationFrame(raf);
-    model.dataset.ready='false';pauseButton.hidden=true;document.body.classList.add('static');
+    pointerListeners.abort();stopSyncingPause?.();
+    delete document.body.dataset.scrollTheme;document.body.style.removeProperty('--page-mint');document.body.style.removeProperty('--mint-opacity');visibility.disconnect();cancelAnimationFrame(raf);
+    model.dataset.ready='false';document.body.classList.add('static');
   });
   raf=requestAnimationFrame(frame);
 }

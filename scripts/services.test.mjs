@@ -36,7 +36,11 @@ test('each service offers a package and an individual-service list in its reveal
 test('package scopes visibly stack from strategy through the full build',()=>{
   const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
   const scopes=[...html.matchAll(/<p class="service-includes"><span>Includes<\/span> <strong>([^<]+)<\/strong>/g)].map(([,scope])=>scope);
-  assert.deepEqual(scopes,['Strategy','Strategy + Design','Strategy + Design + Development']);
+  assert.deepEqual(scopes,['Strategy + Design','Strategy + Design + Development']);
+  const strategyNote=html.split('id="service-strategy" aria-hidden="true">')[1].split('</div>')[0];
+  assert.doesNotMatch(strategyNote,/service-includes/);
+  const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
+  assert.match(css,/\.service-line:not\(:last-child\)\{min-height:calc\(var\(--service-row-min\) \+ 2rem\)/);
   assert.match(html,/<p class="service-package">Full Website Build<\/p>/);
   assert.match(html,/À la carte:<\/strong> Build from supplied designs/);
 });

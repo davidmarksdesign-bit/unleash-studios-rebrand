@@ -48,7 +48,7 @@ test('portable geometry keeps its detail within the model download budget', () =
   }
 });
 
-test('brand metadata uses static, absolute share URLs and the peach arch favicon', () => {
+test('brand metadata uses static, absolute share URLs and the Clay on Paper Passage favicon', () => {
   const head = read('index.html').split('</head>')[0];
   assert.match(head, /<title>Unleash Studios \| Web Design &amp; Development<\/title>/);
   assert.doesNotMatch(head, /iMac Hero Prototype/);
@@ -56,9 +56,12 @@ test('brand metadata uses static, absolute share URLs and the peach arch favicon
   assert.match(head, /property="og:url" content="https:\/\/unleashstudios.dev\/"/);
   const [,card] = head.match(/property="og:image" content="https:\/\/unleashstudios.dev\/(assets\/[^"]+)"/);
   assert.equal(readFileSync(resolve(root, card)).toString('ascii', 8, 12), 'WEBP');
-  for(const file of ['favicon.ico','favicon-peach.png','apple-touch-icon.png']){
-    assert.ok(head.includes(`href="${file}"`));
+  for(const file of ['favicon.ico','favicon-clay-paper.svg','apple-touch-icon.png']){
+    assert.ok(head.includes(`href="${file}`));
     assert.ok(existsSync(resolve(root, file)));
   }
-  assert.equal(readFileSync(resolve(root, 'favicon-peach.png')).toString('hex', 0, 8), '89504e470d0a1a0a');
+  const icon = read('favicon-clay-paper.svg');
+  assert.match(icon, /#A45440/);
+  assert.match(icon, /#FAF8F2/);
+  assert.doesNotMatch(icon, /#222826|<image/);
 });

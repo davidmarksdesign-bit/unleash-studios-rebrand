@@ -282,6 +282,8 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 @media(prefers-reduced-motion:reduce){.services *,.services *::after{transition:none!important}}
 
 @media(max-width:650px){
+  .service-line:not(:last-child):has(button[aria-expanded="false"]){margin-bottom:calc(10px + 1rem)}
+  .services[data-design-flip="true"] .service-note[aria-hidden="false"]{overflow:hidden}
   .services[data-design-flip="true"] .service-note[aria-hidden="false"] .service-note-body{animation:none}
   .service-test-exit{position:fixed;z-index:5;overflow:hidden;pointer-events:none}
   .service-test-exit .service-test-exit-content{

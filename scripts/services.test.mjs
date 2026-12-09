@@ -346,3 +346,24 @@ test('still A/B keeps the normal accordion and sticky layout, without entering t
   const still=source.split('else if(stillProbe){')[1].split('else start()')[0];
   assert.doesNotMatch(still,/classList\.add\('static'\)|getContext|reduced/);
 });
+
+test('the gesture that reveals Design cannot advance to Development, even after animation',()=>{
+  phoneHarness({animated:true,isolateDesign:true},({section,rows,touch,release,scroll,settle,frame})=>{
+    scroll(210);frame(PHONE_OPEN_MS);settle();
+    touch();scroll(1082,false);release();settle();frame(PHONE_OPEN_MS);
+    assert.equal(section.dataset.active,'design');
+    scroll(1214);assert.equal(section.dataset.active,'design');
+    assert.equal(rows[1].note.attrs['aria-hidden'],'false');
+    touch();scroll(1260,false);release();settle();
+    assert.equal(section.dataset.active,'development');
+    assert.equal(rows[1].note.attrs['aria-hidden'],'true');
+  });
+});
+test('collapsed mobile headings get one extra rem and the handoff avoids animated clips',()=>{
+  const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
+  const source=readFileSync(new URL('../src/services.mjs',import.meta.url),'utf8');
+  assert.match(css,/\.service-line:not\(:last-child\):has\(button\[aria-expanded="false"\]\)\{margin-bottom:calc\(10px \+ 1rem\)/);
+  const handoff=source.split('const visualForward=')[1].split('const clearFold=')[0];
+  assert.match(handoff,/translate3d/);
+  assert.doesNotMatch(handoff,/clipPath|animate\(\{height/);
+});

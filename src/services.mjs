@@ -49,7 +49,7 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
   const media=rows.map(row=>row.querySelector('.service-media'));
   let active=-1,zone=-1,paint=0,override=false,held=-1;
   let timer=0,touching=false,settledY=window.scrollY,forwardPaint=0,pendingForward=-1;
-  let fold=null,visualExit=null,designLock=false;
+  let fold=null,visualExit=null,designLock=false,gesture=0,readingGate=null;
   const placeMedia=()=>{
     rows.forEach((row,i)=>{
       if(!media[i])return;
@@ -80,13 +80,19 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
     settledY=window.scrollY;
     requestAnimationFrame(onLayoutChange);
   };
+  const mayAdvance=()=>{
+    if(!isolateDesign||!readingGate)return true;
+    const freshTouch=gesture===0||gesture!==readingGate.gesture;
+    return freshTouch&&window.scrollY-readingGate.y>=Math.min(84,innerHeight*.10);
+  };
+  const rememberReading=()=>{if(isolateDesign)readingGate={gesture,y:window.scrollY};};
   const removeVisualExit=()=>{
     const exit=visualExit;visualExit=null;
     exit?.remove();
   };
-  const snapshotExit=(nextTop)=>{
+  const snapshotExit=(index,nextTop)=>{
     if(typeof document==='undefined')return null;
-    const body=notes[0].querySelector?.('.service-note-body');
+    const body=notes[index]?.querySelector?.('.service-note-body');
     const rect=body?.getBoundingClientRect?.();
     if(!rect?.width)return null;
     const top=Math.max(60,rect.top),bottom=Math.min(nextTop-6,rect.bottom,innerHeight);
@@ -102,46 +108,35 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
     content.append(clone);mask.append(content);document.body.append(mask);
     return mask;
   };
-  const flipDesign=(top,anchor)=>{
-    const note=notes[1],heading=buttons[1];
+  const visualForward=(index,top,anchor)=>{
+    const note=notes[index],heading=buttons[index],body=note.querySelector?.('.service-note-body');
     if(!note?.animate||typeof document==='undefined')return false;
     removeVisualExit();
-    const items=[section.querySelector?.('.services-head'),rows[0].querySelector('h3'),
-      rows[0].querySelector('.service-outcome'),rows[2].querySelector('h3'),rows[2].querySelector('.service-outcome')].filter(Boolean);
-    const before=items.map(item=>item.getBoundingClientRect());
-    visualExit=snapshotExit(Math.min(top,anchor));
+    visualExit=snapshotExit(active,Math.min(top,anchor));
     section.dataset.designFlip='true';
     designLock=true;
-    // Commit final dimensions only once. From here on, paint-only keyframes
-    // show the fold; no GSAP refresh, spacer, or height tween runs per frame.
-    phoneSwap(1,()=>heading.getBoundingClientRect().top,anchor);
-    for(let i=0;i<items.length;i++){
-      const from=before[i],to=items[i].getBoundingClientRect();
-      const entered=from.bottom<=60&&to.top<innerHeight&&to.bottom>60;
-      const leaving=from.top<innerHeight&&from.bottom>60;
-      if(!entered&&!leaving)continue;
-      const delta=Math.max(-innerHeight,Math.min(innerHeight,from.top-to.top));
-      if(Math.abs(delta)<1)continue;
-      items[i].animate([
-        {transform:'translateY('+delta+'px)',opacity:entered?0:1},
-        {transform:'translateY(0)',opacity:1}
-      ],{duration:400,easing:FOLD_EASE,fill:'backwards'});
-    }
+    // One actual layout update. Static overflow edges and transform/opacity
+    // then carry the motion, not an animated clip path or a height tween.
+    phoneSwap(index,()=>heading.getBoundingClientRect().top,anchor);
+    rememberReading();
     if(visualExit){
-      const collapse=visualExit.animate([
-        {clipPath:'inset(0)',transform:'translateY(0)',opacity:1},
-        {clipPath:'inset(0 0 100% 0)',transform:'translateY(-12px)',opacity:.65}
-      ],{duration:350,easing:FOLD_EASE,fill:'both'});
-      collapse.onfinish=removeVisualExit;
+      const exit=visualExit,innards=exit.firstElementChild;
+      const displacement=Math.min(130,exit.getBoundingClientRect().height+10);
+      const collapse=innards.animate([
+        {transform:'translate3d(0,0,0)',opacity:1},
+        {transform:'translate3d(0,-'+displacement+'px,0)',opacity:0}
+      ],{duration:340,easing:FOLD_EASE,fill:'both'});
+      collapse.onfinish=()=>{if(visualExit===exit)removeVisualExit();};
     }
-    const reveal=note.animate([
-      {clipPath:'inset(0 0 100% 0)',opacity:.8},
-      {clipPath:'inset(0)',opacity:1}
-    ],{duration:440,easing:FOLD_EASE,fill:'backwards'});
+    const reveal=(body?.animate?body:note).animate([
+      {transform:'translate3d(0,-58px,0)',opacity:0},
+      {transform:'translate3d(0,0,0)',opacity:1}
+    ],{duration:420,easing:FOLD_EASE,fill:'backwards'});
     reveal.onfinish=()=>{
-      designLock=false;
-      delete section.dataset.designFlip;
-      if(Math.abs(window.scrollY-settledY)>=PHONE_SCROLL_DEADBAND)waitForQuiet();
+      designLock=false;delete section.dataset.designFlip;
+      // Start the reading window when the intro is on screen, after the
+      // browser has consumed any momentum that belonged to this reveal.
+      if(active===index&&readingGate)readingGate.y=window.scrollY;
     };
     return true;
   };
@@ -242,17 +237,18 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
     const caught=direction>0&&pendingForward===active+1&&pendingForward!==held
       &&rows.at(-1).getBoundingClientRect().bottom>0?pendingForward:-1;
     pendingForward=-1;
-    const next=caught>=0?caught:phoneNextService(heads,active,innerHeight,direction,held);
+    const next=direction>0&&!mayAdvance()?-1
+      :caught>=0?caught:phoneNextService(heads,active,innerHeight,direction,held);
     if(next>=0){
       const heading=buttons[next],top=heads[next].top;
       let anchor=top<62?innerHeight*(next===0?.55:.60):top;
       section.dataset.phoneForward=String(direction>0);
       if(direction>0){
         anchor=forwardHeadingAnchor(top,innerHeight);
-        if(isolateDesign&&active===0&&next===1&&flipDesign(top,anchor))return;
-        if(smoothForward(next,top,anchor))return;
+        if(isolateDesign?visualForward(next,top,anchor):smoothForward(next,top,anchor))return;
       }
       phoneSwap(next,()=>heading.getBoundingClientRect().top,anchor);
+      if(direction>0)rememberReading();else readingGate=null;
       return;
     }
     if(active<0)return;
@@ -286,11 +282,11 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
     if(!button||i===held)return;
     const {top,bottom}=button.getBoundingClientRect();
     const line=innerHeight*(i===0?.55:PHONE_FORWARD_CUE);
-    if(top<=line&&bottom>0){
+    if(mayAdvance()&&top<=line&&bottom>0){
       pendingForward=i;
       // At normal scroll speed the reveal begins at the line, without
       // waiting for release. A fast swipe can still use the settled path.
-      if(top>=innerHeight*.34&&!(isolateDesign&&active===0&&i===1)){
+      if(top>=innerHeight*.34&&!isolateDesign){
         section.dataset.phoneForward='true';
         smoothForward(i,top,top);
       }
@@ -310,6 +306,7 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
         const measure=()=>button.getBoundingClientRect().top,top=measure();
         clearFold();
         phoneSwap(active===i?-1:i,measure,top);
+        if(active>=0)rememberReading();else readingGate=null;
         return;
       }
       if(!reduced)zone=serviceInFocus(rows.map(row=>row.getBoundingClientRect()),innerHeight*.57);
@@ -327,7 +324,7 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
     }else{override=true;setActive(-1);}
   });
   const reset=()=>{
-    clearTimeout(timer);timer=0;zone=-1;held=-1;pendingForward=-1;override=false;touching=false;
+    clearTimeout(timer);timer=0;zone=-1;held=-1;pendingForward=-1;override=false;touching=false;readingGate=null;
     clearFold();
     settledY=window.scrollY;
     if(!reduced){
@@ -345,7 +342,7 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
     addEventListener('resize',()=>{if(!mobile.matches)queue();});
     addEventListener('touchstart',()=>{
       if(!mobile.matches)return;
-      touching=true;pendingForward=-1;removeVisualExit();if(fold)fold.anchor=null;clearTimeout(timer);timer=0;
+      gesture++;touching=true;pendingForward=-1;removeVisualExit();if(fold)fold.anchor=null;clearTimeout(timer);timer=0;
     },{passive:true});
     const release=event=>{
       if(!mobile.matches||event.touches.length)return;

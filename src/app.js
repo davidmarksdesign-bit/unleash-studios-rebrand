@@ -24,7 +24,8 @@ const thumb=modes.has('thumb');
 const motion=(!thumb&&!reduced.matches)
   ?mountMarquees({hero,word,projects,button:pauseButton})
   :null;
-mountServices(document.querySelector('.services'),{
+const services=document.querySelector('.services');
+mountServices(services,{
   motion,reduced:reduced.matches||thumb,onLayoutChange:()=>ScrollTrigger.refresh()
 });
 reduced.addEventListener('change',()=>location.reload());
@@ -203,10 +204,13 @@ async function start(){
     if(pitch===0&&Math.abs(aim.rotation.x)<.0005)aim.rotation.x=0;
   }
   let scrollAt=-Infinity,renderDpr=0,slow=false,lateFrames=0,frameSamples=0;
-  let lastMotion=false,crtElapsed=Infinity,lastModelProgress=-1;
+  let lastMotion=false,lastServicesMotion=false,servicesVisible=false,crtElapsed=Infinity,lastModelProgress=-1;
+  if(services){
+    new IntersectionObserver(([entry])=>{servicesVisible=entry.isIntersecting;}).observe(services);
+  }
   const setResolution=(moving,force=false)=>{
     const ratio=renderRatio({width:stageWidth,height:stageHeight,dpr:devicePixelRatio,
-      mobile:isMobile(),moving,slow});
+      mobile:isMobile(),moving,slow,servicesVisible});
     if(!force&&Math.abs(ratio-renderDpr)<.01)return;
     renderDpr=ratio;
     renderer.setDrawingBufferSize(stageWidth,stageHeight,ratio);
@@ -283,8 +287,10 @@ async function start(){
     }else if(!paused&&modelVisible&&!document.hidden){
       if(isMobile()){
         const moving=t-scrollAt<SCROLL_SETTLE_MS||Math.abs(lastModelProgress-m.p)>.0005;
-        if(moving!==lastMotion){
+        const servicesMotion=moving&&servicesVisible;
+        if(moving!==lastMotion||servicesMotion!==lastServicesMotion){
           lastMotion=moving;
+          lastServicesMotion=servicesMotion;
           setResolution(moving);
           frameSamples=lateFrames=0;
         }else if(moving&&!slow&&dt>0){

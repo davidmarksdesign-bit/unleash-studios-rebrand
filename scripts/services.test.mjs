@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {serviceInFocus,mountServices} from '../src/services.mjs';
+import {serviceInFocus,phoneServiceZone,mountServices} from '../src/services.mjs';
 import {readFileSync} from 'node:fs';
 test('service zones open and close in both scroll directions',()=>{
   const rows=[{top:100,bottom:214},{top:214,bottom:328},{top:328,bottom:442}];
@@ -86,134 +86,98 @@ test('all service headings use the nav’s synchronized Clay sweep',()=>{
   assert.match(css,/\.service-label\{transition:background-position \.32s cubic-bezier\(\.25,\.65,\.35,1\)/);
 });
 
-test('phone disclosures keep their single-column reading layout',()=>{
+test('phone reveals animate contents without changing track height or writing the scroll position',()=>{
   const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
   const js=readFileSync(new URL('../src/services.mjs',import.meta.url),'utf8');
-  assert.match(js,/mobile=matchMedia\('\(max-width: 650px\)'\)/);
-  assert.match(js,/if\(reduced\|\|motion\?\.paused\)return/);
-  assert.match(css,/html\{overflow-anchor:none\}/);
-  assert.match(css,/\.service-note,\.service-note\[aria-hidden="false"\]\{[\s\S]*?grid-template-rows:0fr/);
-  assert.match(css,/\.service-note\[aria-hidden="false"\]\{grid-template-rows:1fr\}/);
-  assert.match(css,/transition:grid-template-rows \.36s/);
-  assert.match(css,/\.service-line,\.service-line:not\(:last-child\)\{\s*display:flex;flex-direction:column/);
-  assert.match(css,/\.service-media\{display:none;height:auto;width:100%/);
+  assert.match(css,/\[data-phone-flow="true"\] \.service-note\{\s*grid-template-rows:1fr/);
+  assert.match(css,/transition:transform \.32s[^}]*opacity \.24s/);
+  assert.doesNotMatch(css,/transition:grid-template-rows/);
+  assert.doesNotMatch(js,/scroll(?:To|By)\s*\(/);
   assert.match(js,/body.insertBefore\(media\[i\],body.querySelector\('\.service-individual'\)\)/);
-  assert.match(css,/\.service-line:has\(button\[aria-expanded="true"\]\) \.service-media figure\{\s*opacity:1;visibility:visible/);
+});
+
+const phoneRows=[{top:650,bottom:1480},{top:1482,bottom:2312},{top:2314,bottom:3144}];
+const zone=(y,previous)=>phoneServiceZone(phoneRows.map(({top,bottom})=>({top:top-y,bottom:bottom-y})),previous,800);
+
+test('phone zones stay fixed during forward and reverse handoffs',()=>{
+  assert.equal(zone(209,-1),-1);
+  assert.equal(zone(210,-1),0);
+  assert.equal(zone(1001,0),0);
+  assert.equal(zone(1002,0),1);
+  assert.equal(zone(1400,1),1);
+  assert.equal(zone(1834,1),2);
+  assert.equal(zone(2664,2),-1);
+  assert.equal(zone(2600,-1),2);
+  assert.equal(zone(1778,2),2);
+  assert.equal(zone(1777,2),1);
+  assert.equal(zone(946,1),1);
+  assert.equal(zone(945,1),0);
+  assert.equal(zone(114,0),0);
+  assert.equal(zone(113,0),-1);
+});
+
+test('small reverse bounces and row margins cannot retrigger adjacent panels',()=>{
+  assert.equal(zone(1002,0),1);
+  assert.equal(zone(985,1),1);
+  assert.equal(zone(1000,1),1);
+  assert.equal(zone(995,1),1);
+  assert.equal(zone(945,1),0);
+  assert.equal(zone(955,0),0);
 });
 
 function phoneHarness({reduced=false}={},check){
   const originals=new Map();
   const inject=(name,value)=>{originals.set(name,Object.getOwnPropertyDescriptor(globalThis,name));Object.defineProperty(globalThis,name,{configurable:true,writable:true,value});};
-  const tasks=[], handlers={}, offsets=[];
-  let scrollY=0,reflows=0;
+  const queue=[],handlers={};
+  let y=0,reflows=0,measurements=0;
   inject('innerHeight',800);
   inject('matchMedia',()=>({matches:true,addEventListener(){}}));
-  inject('addEventListener',(name,fn)=>handlers[name]=fn);
-  inject('requestAnimationFrame',fn=>tasks.push(fn));
-  inject('window',{get scrollY(){return scrollY;},scrollTo({top}){offsets.push(top-scrollY);scrollY=top;handlers.scroll?.();}});
-  const part=attrs=>({attrs:{...attrs},handlers:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,v){this.handlers[k]=v;}});
+  inject('addEventListener',(name,fn)=>{handlers[name]=fn;});
+  inject('requestAnimationFrame',fn=>queue.push(fn));
+  inject('window',{get scrollY(){return y;},scrollTo(){throw Error('unexpected scroll write');}});
+  const part=()=>({attrs:{},handlers:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,v){this.handlers[k]=v;}});
   const rows=['strategy','design','development'].map((service,i)=>{
-    const button=part({'aria-expanded':'false'}), note=part({'aria-hidden':'true'});
-    const getBoundingClientRect=()=>{
-      const top=650+i*132-scrollY+rows.slice(0,i).reduce((n,r)=>n+(r.button.attrs['aria-expanded']==='true'?700:0),0);
-      return {top,bottom:top+132+(button.attrs['aria-expanded']==='true'?700:0)};
-    };
-    button.getBoundingClientRect=()=>{const {top}=getBoundingClientRect();return {top,bottom:top+44};};
-    return {dataset:{service},button,note,getBoundingClientRect,querySelector:s=>s==='button'?button:s==='.service-note'?note:null};
+    const button=part(),note=part();
+    return {button,note,dataset:{service},querySelector:s=>s==='button'?button:s==='.service-note'?note:null,getBoundingClientRect(){
+      measurements++;
+      return {top:phoneRows[i].top-y,bottom:phoneRows[i].bottom-y};
+    }};
   });
-  const section={...part({}),dataset:{active:'none'},querySelectorAll:()=>rows};
-  const run=()=>{while(tasks.length)tasks.shift()();};
-  const scroll=y=>{scrollY=y;handlers.scroll?.();run();};
+  const section={...part(),dataset:{},querySelectorAll:()=>rows};
+  const paint=()=>{while(queue.length)queue.shift()();};
   try{
     mountServices(section,{reduced,onLayoutChange:()=>reflows++});
-    run();
-    check({rows,scroll,offsets,opened:()=>rows.filter(r=>r.button.attrs['aria-expanded']==='true').map(r=>r.dataset.service),getReflows:()=>reflows,tap:i=>{rows[i].button.handlers.click();run();}});
+    paint();
+    check({section,rows,scroll:n=>{y=n;handlers.scroll?.();paint();},tap:i=>{rows[i].button.handlers.click();paint();},
+      getReflows:()=>reflows,getMeasurements:()=>measurements});
   }finally{
     for(const [name,descriptor] of originals){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];}
   }
 }
 
-test('phone scroll swaps offers at 55vh and 60vh without moving the incoming heading',()=>{
-  phoneHarness({},({rows,opened,scroll,offsets,getReflows})=>{
-    scroll(209);assert.deepEqual(opened(),[]);
-    scroll(210);assert.deepEqual(opened(),['strategy']);
-    scroll(1001);assert.deepEqual(opened(),['strategy']);
-    scroll(1002);assert.equal(rows[1].getBoundingClientRect().top,480);
-    assert.deepEqual(opened(),['design']);
-    assert.deepEqual(rows.map(r=>r.note.attrs['aria-hidden']),['true','false','true']);
-    assert.deepEqual(offsets,[-700]);
-    // Continue downward after anchoring: Strategy must not reopen.
-    scroll(303);assert.deepEqual(opened(),['design']);
-    scroll(1133);assert.deepEqual(opened(),['design']);
-    scroll(1134);assert.equal(rows[2].getBoundingClientRect().top,480);
-    assert.deepEqual(opened(),['development']);
-    assert.deepEqual(offsets,[-700,-700]);
-    assert.equal(getReflows(),3);
-    scroll(1746);assert.deepEqual(opened(),[]);
-    assert.deepEqual(offsets,[-700,-700,-700]);
+test('phone scroll maintains one active service without remeasuring or refreshing layout',()=>{
+  phoneHarness({},({section,rows,scroll,getReflows,getMeasurements})=>{
+    assert.equal(section.dataset.phoneFlow,'true');
+    scroll(210);assert.equal(section.dataset.active,'strategy');
+    scroll(1002);assert.equal(section.dataset.active,'design');
+    assert.deepEqual(rows.map(row=>row.note.attrs['aria-hidden']),['true','false','true']);
+    scroll(1834);assert.equal(section.dataset.active,'development');
+    scroll(1777);assert.equal(section.dataset.active,'design');
+    scroll(945);assert.equal(section.dataset.active,'strategy');
+    assert.equal(getReflows(),0);
+    assert.equal(getMeasurements(),3);
   });
 });
 
-test('mobile tap overrides auto-open until the row leaves view',()=>{
-  phoneHarness({},({opened,scroll,tap})=>{
-    scroll(210);assert.deepEqual(opened(),['strategy']);
-    tap(0);assert.deepEqual(opened(),[]);
-    scroll(240);assert.deepEqual(opened(),[]);
-    scroll(790);assert.deepEqual(opened(),['design']);
-    scroll(170);assert.deepEqual(opened(),['strategy']);
-    scroll(-220);assert.deepEqual(opened(),[]);
-    scroll(210);assert.deepEqual(opened(),['strategy']);
+test('manual toggle holds until leaving the zone; reduced motion remains tap-only',()=>{
+  phoneHarness({},({section,scroll,tap})=>{
+    scroll(210);tap(0);assert.equal(section.dataset.active,'none');
+    scroll(450);assert.equal(section.dataset.active,'none');
+    scroll(1002);assert.equal(section.dataset.active,'design');
   });
-});
-
-test('tapping the next service closes the previous one and keeps the tapped heading still',()=>{
-  phoneHarness({},({opened,rows,scroll,tap,offsets})=>{
-    scroll(210);scroll(1001);
-    tap(1);
-    assert.deepEqual(opened(),['design']);
-    assert.deepEqual(offsets,[-700]);
-    assert.equal(rows[1].getBoundingClientRect().top,481);
-  });
-});
-
-test('reduced motion leaves phone services tap-only',()=>{
-  phoneHarness({reduced:true},({opened,scroll,tap})=>{
-    scroll(210);assert.deepEqual(opened(),[]);
-    tap(1);assert.deepEqual(opened(),['design']);
-    scroll(1800);assert.deepEqual(opened(),['design']);
-  });
-});
-
-test('fast mobile scroll catches an incoming heading instead of opening below it',()=>{
-  phoneHarness({},({rows,opened,scroll})=>{
-    scroll(210);assert.deepEqual(opened(),['strategy']);
-    scroll(1540);assert.deepEqual(opened(),['design']);
-    assert.equal(rows[1].getBoundingClientRect().top,480);
-    scroll(303);assert.deepEqual(opened(),['design']);
-    scroll(1690);assert.deepEqual(opened(),['development']);
-    assert.equal(rows[2].getBoundingClientRect().top,480);
-  });
-});
-
-test('reverse scroll starts earlier, at 42vh, then reopens each previous service',()=>{
-  phoneHarness({},({rows,opened,scroll})=>{
-    scroll(1800);assert.deepEqual(opened(),[]);
-    scroll(579);assert.deepEqual(opened(),[]);
-    scroll(578);assert.deepEqual(opened(),['development']);
-    assert.equal(rows[2].getBoundingClientRect().top,336);
-    scroll(447);assert.deepEqual(opened(),['development']);
-    scroll(446);assert.deepEqual(opened(),['design']);
-    assert.equal(rows[1].getBoundingClientRect().top,336);
-    scroll(315);assert.deepEqual(opened(),['design']);
-    scroll(314);assert.deepEqual(opened(),['strategy']);
-    assert.equal(rows[0].getBoundingClientRect().top,336);
-  });
-});
-
-test('a small scroll bounce after opening Design does not reopen Strategy',()=>{
-  phoneHarness({},({opened,scroll})=>{
-    scroll(210);scroll(1002);assert.deepEqual(opened(),['design']);
-    scroll(300);assert.deepEqual(opened(),['design']);
-    scroll(285);assert.deepEqual(opened(),['strategy']);
+  phoneHarness({reduced:true},({section,scroll,tap})=>{
+    assert.equal(section.dataset.phoneFlow,'false');
+    scroll(210);assert.equal(section.dataset.active,undefined);
+    tap(1);scroll(2100);assert.equal(section.dataset.active,'design');
   });
 });

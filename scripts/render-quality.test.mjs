@@ -16,3 +16,10 @@ test('caps the pixel count and never exceeds the native pixel density',()=>{
   }
   assert.equal(renderRatio({...phone,dpr:1,moving:false}),1);
 });
+
+test('swiping through Services reduces only the mobile moving buffer',()=>{
+  assert.equal(renderRatio({...phone,moving:true,servicesVisible:true}),1.35);
+  assert.equal(renderRatio({...phone,moving:true,servicesVisible:false}),1.75);
+  assert.equal(renderRatio({...phone,moving:false,servicesVisible:true}),renderRatio({...phone,moving:false}));
+  assert.equal(renderRatio({...phone,mobile:false,moving:true,servicesVisible:true}),1.7);
+});

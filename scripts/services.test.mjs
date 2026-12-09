@@ -322,7 +322,7 @@ test('Services fold preserves the existing WebGL buffer and skips touch-only hov
   assert.match(app,/if\(holdRenderBuffer\(\{folding,force,currentRatio:renderDpr\}\)\)return;[\s\S]*?setDrawingBufferSize/);
   assert.match(app,/if\(pointer&&finePointer.matches\)updateHeroBounds\(\)/);
   const services=readFileSync(new URL('../src/services.mjs',import.meta.url),'utf8');
-  assert.match(services,/finalEffect.onfinish=\(\)=>\{[\s\S]*?clearFold\(\);[\s\S]*?requestAnimationFrame\(onLayoutChange\)/);
+  assert.match(services,/finalEffect.onfinish=\(\)=>\{[\s\S]*?clearFold\(\{keepCopy:true\}\);[\s\S]*?requestAnimationFrame\(onLayoutChange\)/);
 });
 
 test('interruption removes the current mask before a manual switch',()=>{
@@ -480,7 +480,7 @@ test('desktop copy can span 34rem and optional lists fit their actual column wid
   assert.doesNotMatch(layout,/nowrap|font-size|@media\(max-width/);
 });
 
-test('GSAP copy beats are staggered in reading order and finish inside the panel reveal',()=>{
+test('GSAP copy beats are start 150ms farther apart without extending the panel fold',()=>{
   for(const phone of [false,true])for(const movement of [1,-1]){
     const calls=[],handlers={};
     let reverted=0,delay;
@@ -497,10 +497,10 @@ test('GSAP copy beats are staggered in reading order and finish inside the panel
       '.service-sprint,.service-package,.service-includes,.service-description',
       '.service-deliverable','.service-individual,.service-individual-list'
     ]);
-    const gap=phone ? .105 : .075;
+    const gap=phone ? .255 : .225;
     assert.deepEqual(calls.map(x=>x.at),[0,gap,2*gap]);
     assert.equal(delay,lead/1000);
-    assert.ok(calls.at(-1).at+calls.at(-1).to.duration<(phone?PHONE_OPEN_MS:DESKTOP_FOLD_MS)/1000);
+    assert.ok(calls.at(-1).at+calls.at(-1).to.duration>(phone?PHONE_OPEN_MS:DESKTOP_FOLD_MS)/1000);
     assert.ok(calls.every(x=>x.from.y===movement*10&&x.to.y===0&&x.to.immediateRender));
     handlers.onComplete();
     restore();

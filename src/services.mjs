@@ -79,7 +79,7 @@ export function revealServiceCopy(gsap,body,{movement=1,lead=0,phone=false}={}){
     body.querySelectorAll('.service-individual,.service-individual-list')
   ];
   if(movement<0)beats.reverse();
-  const gap=phone ? .105 : .075;
+  const gap=phone ? .255 : .225;
   const timeline=gsap.timeline({delay:lead/1000});
   beats.forEach((elements,i)=>{
     if(elements.length)timeline.fromTo(elements,{y:movement*10,opacity:0},{
@@ -123,8 +123,8 @@ export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=
       notes[i].setAttribute('aria-hidden',String(i!==index));
     });
   };
-  const clearFold=()=>{
-    restoreCopy?.();restoreCopy=null;
+  const clearFold=({keepCopy=false}={})=>{
+    if(!keepCopy){restoreCopy?.();restoreCopy=null;}
     if(!fold)return;
     const current=fold;fold=null;
     delete section.dataset.phoneFolding;
@@ -239,7 +239,8 @@ export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=
       const finalEffect=reveal??close;
       finalEffect.onfinish=()=>{
         if(fold!==state)return;
-        clearFold();
+        // The last copy beat can settle after the panel stops moving.
+        clearFold({keepCopy:true});
         // Refresh the 3D scroll mapping after, not during, the visual handoff.
         // Refresh does not change which accordion panel is open.
         requestAnimationFrame(onLayoutChange);

@@ -11,7 +11,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   const buttons=rows.map(row=>row.querySelector('button'));
   const notes=rows.map(row=>row.querySelector('.service-note'));
   let active=-1,zone=-1,paint=0,override=false,held=-1;
-  const phoneOpen=new Set();
+  let phoneActive=-1;
   const paintRow=(index,open)=>{
     buttons[index].setAttribute('aria-expanded',String(open));
     notes[index].setAttribute('aria-hidden',String(!open));
@@ -31,31 +31,39 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     const offset=measure()-before;
     if(Math.abs(offset)>1)window.scrollBy({top:offset,behavior:'instant'});
   };
-  const setPhone=(index,open)=>{
-    if(open)phoneOpen.add(index);
-    else phoneOpen.delete(index);
-    paintRow(index,open);
+  const setPhone=index=>{
+    if(index===phoneActive)return;
+    if(phoneActive>=0)paintRow(phoneActive,false);
+    phoneActive=index;
+    if(index>=0)paintRow(index,true);
   };
   const syncPhone=()=>{
     if(held>=0&&!inView(rows[held].getBoundingClientRect()))held=-1;
     let changed=false;
-    for(const index of phoneOpen){
-      const row=rows[index],bounds=row.getBoundingClientRect();
-      if(inView(bounds))continue;
-      if(bounds.bottom<=0){
-        preserve(()=>row.getBoundingClientRect().bottom,()=>setPhone(index,false));
-      }else setPhone(index,false);
-      changed=true;
+    if(phoneActive>=0){
+      const row=rows[phoneActive],bounds=row.getBoundingClientRect();
+      if(!inView(bounds)){
+        if(bounds.bottom<=0){
+          preserve(()=>row.getBoundingClientRect().bottom,()=>setPhone(-1));
+        }else setPhone(-1);
+        changed=true;
+      }
     }
     if(held<0){
       const next=buttons.findIndex((button,i)=>{
-        if(phoneOpen.has(i)||[...phoneOpen].some(index=>index>i))return false;
+        // Don't reopen the panel immediately above an active one after
+        // collapsing it has brought its heading back into the viewport.
+        if(i<=phoneActive)return false;
         const {top,bottom}=button.getBoundingClientRect();
-        // Strategy retains its cue. Later headings open without waiting for
-        // the preceding panel's last lines to leave the screen.
         return bottom>0&&top<=innerHeight*(i===0?.55:.60);
       });
-      if(next>=0){setPhone(next,true);changed=true;}
+      if(next>=0){
+        if(phoneActive>=0){
+          const heading=buttons[next];
+          preserve(()=>heading.getBoundingClientRect().top,()=>setPhone(next));
+        }else setPhone(next);
+        changed=true;
+      }
     }
     if(changed)requestAnimationFrame(onLayoutChange);
   };
@@ -74,32 +82,26 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       override=true;
       if(!mobile.matches){setActive(active===i?-1:i);return;}
       held=i;
-      const open=!phoneOpen.has(i);
-      const update=()=>{
-        for(const index of phoneOpen)if(index!==i)setPhone(index,false);
-        setPhone(i,open);
-      };
+      const next=phoneActive===i?-1:i;
       // Keep the tapped heading still when a panel above it closes.
-      if([...phoneOpen].some(index=>index<i)){
-        preserve(()=>button.getBoundingClientRect().top,update);
-      }else update();
+      if(phoneActive>=0&&phoneActive<i){
+        preserve(()=>button.getBoundingClientRect().top,()=>setPhone(next));
+      }else setPhone(next);
       requestAnimationFrame(onLayoutChange);
     });
   });
   section.addEventListener('keydown',event=>{
     if(event.key!=='Escape')return;
     if(mobile.matches){
-      const focused=rows.findIndex(row=>row.contains(event.target));
-      const index=phoneOpen.has(focused)?focused:Math.max(-1,...phoneOpen);
-      if(index>=0){
-        held=index;
-        setPhone(index,false);
+      if(phoneActive>=0){
+        held=phoneActive;
+        setPhone(-1);
         requestAnimationFrame(onLayoutChange);
       }
     }else if(active>=0){override=true;setActive(-1);}
   });
   mobile.addEventListener('change',()=>{
-    for(const index of phoneOpen)setPhone(index,false);
+    setPhone(-1);
     zone=-1;held=-1;override=false;setActive(-1);
     queue();requestAnimationFrame(onLayoutChange);
   });

@@ -130,25 +130,24 @@ function phoneHarness({reduced=false}={},check){
   }
 }
 
-test('Strategy opens at 55vh; Design and Development open at 60vh while the previous offer remains readable',()=>{
+test('phone scroll swaps offers at 55vh and 60vh without moving the incoming heading',()=>{
   phoneHarness({},({rows,opened,scroll,offsets,getReflows})=>{
     scroll(209);assert.deepEqual(opened(),[]);
     scroll(210);assert.deepEqual(opened(),['strategy']);
     scroll(1001);assert.deepEqual(opened(),['strategy']);
     scroll(1002);assert.equal(rows[1].getBoundingClientRect().top,480);
-    assert.deepEqual(opened(),['strategy','design']);
-    assert.deepEqual(rows.map(r=>r.note.attrs['aria-hidden']),['false','false','true']);
-    scroll(1481);assert.deepEqual(opened(),['strategy','design']);
-    scroll(1490);assert.deepEqual(opened(),['design']);
+    assert.deepEqual(opened(),['design']);
+    assert.deepEqual(rows.map(r=>r.note.attrs['aria-hidden']),['true','false','true']);
     assert.deepEqual(offsets,[-700]);
-    assert.equal(rows[1].getBoundingClientRect().top,-8);
+    // Continue downward after anchoring: Strategy must not reopen.
+    scroll(303);assert.deepEqual(opened(),['design']);
     scroll(1133);assert.deepEqual(opened(),['design']);
     scroll(1134);assert.equal(rows[2].getBoundingClientRect().top,480);
-    assert.deepEqual(opened(),['design','development']);
-    scroll(1620);assert.deepEqual(opened(),['development']);
+    assert.deepEqual(opened(),['development']);
     assert.deepEqual(offsets,[-700,-700]);
-    assert.equal(rows[2].getBoundingClientRect().top,-6);
-    assert.equal(getReflows(),5);
+    assert.equal(getReflows(),3);
+    scroll(1746);assert.deepEqual(opened(),[]);
+    assert.deepEqual(offsets,[-700,-700,-700]);
   });
 });
 
@@ -164,13 +163,13 @@ test('mobile tap overrides auto-open until the row leaves view',()=>{
   });
 });
 
-test('tapping the next service when both are open keeps the tapped heading in place',()=>{
+test('tapping the next service closes the previous one and keeps the tapped heading still',()=>{
   phoneHarness({},({opened,rows,scroll,tap,offsets})=>{
-    scroll(210);scroll(1002);
+    scroll(210);scroll(1001);
     tap(1);
-    assert.deepEqual(opened(),[]);
+    assert.deepEqual(opened(),['design']);
     assert.deepEqual(offsets,[-700]);
-    assert.equal(rows[1].getBoundingClientRect().top,480);
+    assert.equal(rows[1].getBoundingClientRect().top,481);
   });
 });
 

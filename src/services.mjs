@@ -2,6 +2,7 @@
 // and the incoming panel are animated; neither animation owns layout.
 export const PHONE_SETTLE_MS=125;
 export const PHONE_FORWARD_CUE=.50;
+export const PHONE_REVERSE_TAIL_CUE=.30, PHONE_REVERSE_CLOSE_CUE=.70;
 export const PHONE_OPEN_MS=756, PHONE_CLOSE_MS=672;
 export const PHONE_HANDOFF_LEAD_MS=150;
 const OPEN_EASE='cubic-bezier(.40,0,.23,1)';
@@ -23,11 +24,14 @@ export function phoneNextService(heads,active,height,direction,held=-1){
     }
     return -1;
   }
-  const limit=active<0?heads.length:active;
-  // Upward scroll brings headings down into the same midpoint. If one
-  // was already passed, only an earlier heading still in the band can open.
-  for(let i=0;i<limit;i++){
-    if(i!==held&&heads[i].top>=height*PHONE_FORWARD_CUE&&heads[i].top<=height*.76)return i;
+  return -1;
+}
+
+export function phonePreviousService(bounds,active,height,held=-1){
+  const limit=active<0?bounds.length:active;
+  for(let i=limit-1;i>=0;i--){
+    const {bottom}=bounds[i];
+    if(i!==held&&bottom>=height*PHONE_REVERSE_TAIL_CUE&&bottom<=height*.76)return i;
   }
   return -1;
 }
@@ -83,7 +87,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       animation.onfinish=null;
       animation.cancel();
     }
-    current.revealWindow.replaceWith(current.revealBody);
+    current.revealWindow?.replaceWith(current.revealBody);
   };
   const quietTimer=()=>{
     clearTimeout(timer);timer=0;
@@ -96,15 +100,17 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     clearTimeout(timer);timer=0;clearFold();
     const heading=buttons[index];
     const outgoing=notes[active];
+    const exitRow=rows[index]??rows[active];
     const incoming=notes[index];
     const revealBody=incoming?.querySelector('.service-note-body');
-    const canReveal=animate&&revealBody?.animate&&typeof document!=='undefined';
+    const canAnimate=animate&&typeof document!=='undefined';
+    const canReveal=canAnimate&&!!revealBody?.animate;
     const read=measure??(heading?()=>heading.getBoundingClientRect().top:null);
     const before=target??read?.();
     // Capture only the old panel pixels that are still visible. This copy
     // is positioned relative to the new row, outside the normal layout.
     let exit=null,box=null,shutter=null,exitCopy=null;
-    if(canReveal&&outgoing?.cloneNode&&read){
+    if(canAnimate&&outgoing?.cloneNode&&read&&exitRow){
       const rect=outgoing.getBoundingClientRect();
       box=phoneExitBox(rect,before,nav?.getBoundingClientRect().bottom??0,innerHeight,movement);
       if(box){
@@ -125,23 +131,15 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
         exitCopy=clone;
       }
     }
-    section.dataset.phoneForward=String(!!canReveal);
+    section.dataset.phoneForward=String(!!(canReveal||exit));
     setActive(index);
     if(read){
       const shift=read()-before;
       if(Math.abs(shift)>1)window.scrollTo({top:window.scrollY+shift,behavior:'instant'});
     }
     sampleReset();
-    if(canReveal){
-      // Reveal solids behind two nested, moving masks. The inner
-      // translation offsets its mask movement so the text doesn't fly in
-      // from the far end of the panel. All animated properties are transforms.
-      const revealWindow=document.createElement('div');
-      revealWindow.className='service-fold-reveal';
-      incoming.insertBefore(revealWindow,revealBody);
-      revealWindow.append(revealBody);
-      const revealHeight=Math.max(1,Math.ceil(revealWindow.getBoundingClientRect().height));
-      const state={exit,revealWindow,revealBody,animations:[]};
+    if(canReveal||exit){
+      const state={exit,revealWindow:null,revealBody,animations:[]};
       const slide=(el,from,to,options)=>{
         const effect=el.animate([{transform:'translateY('+from+'px)'},{transform:'translateY('+to+'px)'}],
           {...options,fill:'both'});
@@ -150,25 +148,37 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       };
       fold=state;
       section.dataset.phoneFolding='true';
+      let close=null,reveal=null;
       if(exit){
-        const anchor=rows[index].getBoundingClientRect();
+        const anchor=exitRow.getBoundingClientRect();
         const actual=read();
         Object.assign(exit.style,{top:(box.top+actual-before-anchor.top)+'px',
           left:(box.left-anchor.left)+'px',width:box.width+'px',height:box.height+'px'});
-        rows[index].append(exit);
+        exitRow.append(exit);
         const timing={duration:PHONE_CLOSE_MS,easing:CLOSE_EASE};
         // Close away from the next reveal: up for a lower heading,
         // down for an earlier one. Solid contents retain the same short glide.
         slide(exitCopy,0,movement*Math.max(0,box.height-12),timing);
-        const close=slide(shutter,0,-movement*box.height,timing);
+        close=slide(shutter,0,-movement*box.height,timing);
         close.onfinish=()=>exit.remove();
       }
-      const timing={duration:PHONE_OPEN_MS,easing:OPEN_EASE,delay:exit?PHONE_HANDOFF_LEAD_MS:0};
-      slide(revealBody,Math.max(0,revealHeight-10),0,timing);
-      const reveal=slide(revealWindow,-revealHeight,0,timing);
+      if(canReveal){
+        // The moving edge exposes the heading-side on descent and the
+        // tail-side on return. Counter-translation keeps the content steady.
+        const revealWindow=document.createElement('div');
+        revealWindow.className='service-fold-reveal';
+        incoming.insertBefore(revealWindow,revealBody);
+        revealWindow.append(revealBody);
+        state.revealWindow=revealWindow;
+        const revealHeight=Math.max(1,Math.ceil(revealWindow.getBoundingClientRect().height));
+        const timing={duration:PHONE_OPEN_MS,easing:OPEN_EASE,delay:exit?PHONE_HANDOFF_LEAD_MS:0};
+        slide(revealBody,movement*Math.max(0,revealHeight-10),0,timing);
+        reveal=slide(revealWindow,-movement*revealHeight,0,timing);
+      }
       const start=document.timeline?.currentTime;
       if(Number.isFinite(start))for(const effect of state.animations)effect.startTime=start;
-      reveal.onfinish=()=>{
+      const finalEffect=reveal??close;
+      finalEffect.onfinish=()=>{
         if(fold!==state)return;
         clearFold();
         // Refresh the 3D scroll mapping after, not during, the visual handoff.
@@ -196,13 +206,26 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     }
     if(!initial&&travel<8)return;
     if(fast)return;
-    const heads=buttons.map(button=>button.getBoundingClientRect());
-    const next=phoneNextService(heads,active,innerHeight,movement,held);
-    if(next>=0){
-      phoneSwap(next,{animate:true,movement});
+    if(movement<0){
+      const activeHeading=buttons[active];
+      const activeTop=activeHeading?.getBoundingClientRect().top;
+      if(activeHeading&&activeTop<innerHeight*PHONE_REVERSE_CLOSE_CUE)return;
+      const bounds=rows.map(row=>row.getBoundingClientRect());
+      const previous=phonePreviousService(bounds,active,innerHeight,held);
+      if(previous>=0){
+        // Unfold above the trailing edge. Preserve that edge in the same
+        // screen position when the real panel height enters document flow.
+        phoneSwap(previous,{animate:true,movement,
+          measure:()=>rows[previous].getBoundingClientRect().bottom,target:bounds[previous].bottom});
+      }else if(activeHeading){
+        phoneSwap(-1,{animate:true,movement,
+          measure:()=>activeHeading.getBoundingClientRect().top,target:activeTop});
+      }
       return;
     }
-    if(active>=0&&movement<0&&rows[active].getBoundingClientRect().top>=innerHeight)phoneSwap(-1);
+    const heads=buttons.map(button=>button.getBoundingClientRect());
+    const next=phoneNextService(heads,active,innerHeight,movement,held);
+    if(next>=0)phoneSwap(next,{animate:true,movement});
   };
   function settlePhone(){
     timer=0;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {serviceInFocus,phoneNextService,phoneFastScroll,phoneExitBox,PHONE_CLOSE_MS,PHONE_OPEN_MS,PHONE_HANDOFF_LEAD_MS,mountServices} from '../src/services.mjs';
+import {serviceInFocus,phoneNextService,phonePreviousService,phoneFastScroll,phoneExitBox,PHONE_CLOSE_MS,PHONE_OPEN_MS,PHONE_HANDOFF_LEAD_MS,mountServices} from '../src/services.mjs';
 import {readFileSync} from 'node:fs';
 test('service zones open and close in both scroll directions',()=>{
   const rows=[{top:100,bottom:214},{top:214,bottom:328},{top:328,bottom:442}];
@@ -288,7 +288,7 @@ test('momentum after Development begins never pulls the visitor back to its intr
 test('reverse scroll and reduced-motion manual controls still open only one offer',()=>{
   phoneHarness({},({section,scroll,drag,frame,settle})=>{
     drag(210);frame(PHONE_OPEN_MS+PHONE_HANDOFF_LEAD_MS);drag(1082);frame(PHONE_OPEN_MS+PHONE_HANDOFF_LEAD_MS);
-    drag(250);frame(PHONE_OPEN_MS+PHONE_HANDOFF_LEAD_MS);
+    drag(222);frame(PHONE_OPEN_MS+PHONE_HANDOFF_LEAD_MS);
     assert.equal(section.dataset.active,'strategy');
   });
   phoneHarness({reduced:true},({section,rows,tap,scroll})=>{
@@ -316,7 +316,7 @@ test('Services fold preserves the existing WebGL buffer and skips touch-only hov
   assert.match(app,/if\(holdRenderBuffer\(\{folding,force,currentRatio:renderDpr\}\)\)return;[\s\S]*?setDrawingBufferSize/);
   assert.match(app,/if\(pointer&&finePointer.matches\)updateHeroBounds\(\)/);
   const services=readFileSync(new URL('../src/services.mjs',import.meta.url),'utf8');
-  assert.match(services,/reveal.onfinish=\(\)=>\{[\s\S]*?clearFold\(\);[\s\S]*?requestAnimationFrame\(onLayoutChange\)/);
+  assert.match(services,/finalEffect.onfinish=\(\)=>\{[\s\S]*?clearFold\(\);[\s\S]*?requestAnimationFrame\(onLayoutChange\)/);
 });
 
 test('interruption removes the current mask before a manual switch',()=>{
@@ -335,21 +335,30 @@ test('interruption removes the current mask before a manual switch',()=>{
   });
 });
 
-test('upward handoffs reopen Design and Strategy with the same close-first timing',()=>{
-  phoneHarness({},({section,rows,drag,frame,touch,layers,offsets,animations})=>{
-    touch();
+
+test('reverse entry reads from the anchored tail and keeps the offer open through its heading',()=>{
+  phoneHarness({},({section,rows,drag,scroll,settle,release,frame,touch,layers,offsets,animations,y})=>{
+    touch();scroll(1250,16);release();settle();
     const finish=()=>frame(PHONE_OPEN_MS+PHONE_HANDOFF_LEAD_MS);
-    drag(210);finish();
-    drag(1082);finish();
-    drag(1214);finish();
+    touch();drag(807);
+    assert.equal(section.dataset.active,undefined);
+    drag(806);
     assert.equal(section.dataset.active,'development');
-    drag(383);
+    assert.equal(rows[2].getBoundingClientRect().bottom,240);
+    assert.ok(rows[2].button.getBoundingClientRect().top<0);
+    const [entryBody,entryMask]=animations.slice(-2);
+    assert.equal(entryMask.options.delay,0);
+    assert.equal(entryMask.frames[0].transform,'translateY(700px)');
+    assert.equal(entryBody.frames[0].transform,'translateY(-690px)');
+    finish();
+    assert.equal(y(),1506);
+    drag(355);
     assert.equal(section.dataset.active,'development');
-    drag(382);
-    // 1px alone can be below the movement guard, but this continuous drag
-    // has already moved through the whole reverse approach.
+    assert.equal(rows[2].button.getBoundingClientRect().top,559);
+    drag(354);
     assert.equal(section.dataset.active,'design');
-    assert.equal(rows[1].button.getBoundingClientRect().top,400);
+    assert.equal(rows[1].getBoundingClientRect().bottom,560);
+    assert.ok(rows[1].button.getBoundingClientRect().top<0);
     assert.equal(layers.length,1);
     const [outBody,outMask,inBody,inMask]=animations.slice(-4);
     assert.equal(outMask.options.delay,undefined);
@@ -361,13 +370,29 @@ test('upward handoffs reopen Design and Strategy with the same close-first timin
     assert.ok(parseFloat(outBody.frames[1].transform.slice(11))<0);
     finish();
     assert.equal(layers.length,0);
-    assert.deepEqual(offsets,[-700,-700]);
-    drag(250);finish();
+    assert.deepEqual(offsets,[700,700]);
+    drag(222);finish();
     assert.equal(section.dataset.active,'strategy');
-    assert.equal(rows[0].button.getBoundingClientRect().top,400);
+    assert.equal(rows[0].getBoundingClientRect().bottom,560);
     assert.deepEqual(rows.map(row=>row.button.attrs['aria-expanded']),['true','false','false']);
-    assert.deepEqual(offsets,[-700,-700]);
+    drag(91);
+    assert.equal(section.dataset.active,'strategy');
+    drag(90);
+    assert.equal(section.dataset.active,'none');
+    assert.equal(rows[0].button.getBoundingClientRect().top,560);
+    assert.equal(layers.length,1);
+    frame(PHONE_CLOSE_MS);
+    assert.equal(layers.length,0);
+    assert.deepEqual(offsets,[700,700,700]);
   });
+});
+
+test('reverse entry is selected by the row bottom and skips rows outside the reading band',()=>{
+  const rows=(...edges)=>edges.map(bottom=>({bottom}));
+  assert.equal(phonePreviousService(rows(-24,108,240),-1,800),2);
+  assert.equal(phonePreviousService(rows(-24,108,239),-1,800),-1);
+  assert.equal(phonePreviousService(rows(428,560,692),2,800),1);
+  assert.equal(phonePreviousService(rows(245,375,495),0,800),-1);
 });
 
 test('upward exit is cropped below the incoming heading and inside the viewport',()=>{
@@ -376,15 +401,15 @@ test('upward exit is cropped below the incoming heading and inside the viewport'
   assert.equal(phoneExitBox({top:810,bottom:1230,width:350,left:20},400,65,800,-1),null);
 });
 
-test('fast upward flick keeps the headings closed until the visitor deliberately scrolls again',()=>{
+test('fast upward flick keeps the headings closed until deliberate scrolling resumes',()=>{
   phoneHarness({},({section,scroll,touch,release,settle,frame,rows,offsets})=>{
     touch();scroll(1250,16);release();settle();
-    touch();scroll(500,16);release();settle();
-    assert.equal(rows[2].button.getBoundingClientRect().top,414);
+    touch();scroll(830,16);release();settle();
+    assert.equal(rows[2].getBoundingClientRect().bottom,216);
     assert.equal(section.dataset.active,undefined);
-    touch();for(let i=1;i<=7;i++)scroll(500-i*4,28);
+    touch();for(let i=1;i<=7;i++)scroll(830-i*4,28);
     frame(PHONE_OPEN_MS+PHONE_HANDOFF_LEAD_MS);
     assert.equal(section.dataset.active,'development');
-    assert.deepEqual(offsets,[]);
+    assert.deepEqual(offsets,[700]);
   });
 });

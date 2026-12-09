@@ -31,9 +31,14 @@ const stillProbe=!thumb&&modes.get('imac')==='still';
 const motion=(!thumb&&!reduced.matches)
   ?mountMarquees({hero,word,projects,button:pauseButton})
   :null;
-const services=document.querySelector('.services');
+const services=document.querySelector('#services');
+const featuredWork=document.querySelector('#featured-work');
 mountServices(services,{
   motion,gsap,reduced:reduced.matches||thumb,onLayoutChange:()=>ScrollTrigger.refresh()
+});
+mountServices(featuredWork,{
+  motion,gsap,mobileOnly:true,projectPanels:true,reduced:reduced.matches||thumb,
+  onLayoutChange:()=>ScrollTrigger.refresh()
 });
 reduced.addEventListener('change',()=>location.reload());
 
@@ -224,7 +229,7 @@ async function start(){
   if(services){
     new IntersectionObserver(([entry])=>{servicesVisible=entry.isIntersecting;}).observe(services);
   }
-  const phoneIsFolding=()=>services?.dataset.phoneFolding==='true';
+  const phoneIsFolding=()=>services?.dataset.phoneFolding==='true'||featuredWork?.dataset.phoneFolding==='true';
   const setResolution=(moving,force=false)=>{
     const folding=isMobile()&&phoneIsFolding();
     // A drawing-buffer resize reallocates the drawing and transmission targets.

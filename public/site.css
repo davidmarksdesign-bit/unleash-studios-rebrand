@@ -290,8 +290,8 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   .service-note .service-sprint{font-size:12px}
 }
 
-/* Desktop keeps its image column and midpoint cue. Closed copy takes up
-   no height; only the disclosure track eases, not the row's spacing. */
+/* Desktop keeps the image column. The anchored handoff eases clipped
+   artwork, not the row height, so triggers never read an animating row. */
 @media(min-width:651px){
   .service-line,.service-line:not(:last-child){min-height:0}
   .service-note,.service-note[aria-hidden="false"]{
@@ -304,11 +304,10 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 }
 @media(min-width:651px) and (prefers-reduced-motion:no-preference){
   html:has(.services[data-desktop-folding="true"]){overflow-anchor:none}
-  .service-note,.service-note[aria-hidden="false"]{
-    transition:grid-template-rows .45s cubic-bezier(.38,0,.25,1),visibility 0s linear .45s;
-  }
-  .service-note[aria-hidden="false"]{transition-delay:0s}
-  .services[data-phone-still="true"] .service-note{transition:none}
+  .service-fold-exit{position:absolute;z-index:2;pointer-events:none;overflow:hidden}
+  .service-fold-shutter{position:relative;width:100%;height:100%;overflow:hidden;background:var(--chalk)}
+  .service-fold-reveal{min-height:0;overflow:hidden}
+  .service-fold-exit .service-fold-exit-copy{position:absolute;left:0;width:100%;margin:0}
 }
 
 /* Desktop Services typography and open-only breathing room. */

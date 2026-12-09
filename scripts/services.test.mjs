@@ -1,13 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {serviceInFocus,DESKTOP_FOLD_MS,phoneNextService,phonePreviousService,phoneFastScroll,phoneExitBox,PHONE_CLOSE_MS,PHONE_OPEN_MS,PHONE_HANDOFF_LEAD_MS,mountServices} from '../src/services.mjs';
+import {desktopCue,DESKTOP_FOLD_MS,phoneNextService,phonePreviousService,phoneFastScroll,phoneExitBox,PHONE_CLOSE_MS,PHONE_OPEN_MS,PHONE_HANDOFF_LEAD_MS,mountServices} from '../src/services.mjs';
 import {readFileSync} from 'node:fs';
-test('service zones open and close in both scroll directions',()=>{
-  const rows=[{top:100,bottom:214},{top:214,bottom:328},{top:328,bottom:442}];
-  const points=[99,100,213,214,327,328,441,442];
-  const expected=[-1,0,0,1,1,2,2,-1];
-  assert.deepEqual(points.map(p=>serviceInFocus(rows,p)),expected);
-  assert.deepEqual(points.reverse().map(p=>serviceInFocus(rows,p)),expected.reverse());
+test('desktop heading and tail cues use different reading bands',()=>{
+  const bounds=(...edges)=>edges.map(bottom=>({bottom}));
+  const heads=(...edges)=>edges.map(top=>({top}));
+  assert.deepEqual(desktopCue(heads(-100,416,610),bounds(322,600,780),0,800,1),{index:1,anchor:'head'});
+  assert.equal(desktopCue(heads(-100,417,610),bounds(322,600,780),0,800,1),null);
+  assert.equal(desktopCue(heads(-50,120,511),bounds(120,506,920),2,800,-1),null);
+  assert.deepEqual(desktopCue(heads(-50,120,512),bounds(120,506,920),2,800,-1),{index:1,anchor:'tail'});
+  assert.equal(desktopCue(heads(-250,15,190),bounds(15,190,287),-1,800,-1),null);
+  assert.deepEqual(desktopCue(heads(-250,15,190),bounds(15,190,288),-1,800,-1),{index:2,anchor:'tail'});
+  assert.deepEqual(desktopCue(heads(-950,-820,-740),bounds(-820,-740,55),2,800,1,-1,65),{index:-1,anchor:'end'});
 });
 test('all three disclosures have matching notes and media above the iMac',()=>{
   const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
@@ -118,13 +122,13 @@ test('exit animation captures only visible panel, excluding the sticky nav',()=>
   assert.equal(phoneExitBox({top:-400,bottom:40,width:350,left:20},400,72,800),null);
 });
 
-function phoneHarness({reduced=false}={},check){
+function phoneHarness({reduced=false,desktop=false}={},check){
   const old=new Map();
   const stub=(key,value)=>{old.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});};
   const frames=[],timers=new Map(),events={},animations=[],offsets=[],layers=[];
   let y=0,now=0,id=0;
   stub('innerHeight',800);
-  stub('matchMedia',()=>({matches:true,addEventListener(){}}));
+  stub('matchMedia',()=>({matches:!desktop,addEventListener(){}}));
   stub('addEventListener',(kind,fn)=>events[kind]=fn);
   stub('requestAnimationFrame',fn=>{frames.push(fn);return ++id;});
   stub('setTimeout',fn=>{timers.set(++id,fn);return id;});
@@ -421,58 +425,35 @@ test('closed desktop rows give up copy height while the image column and phone r
   assert.match(desk,/\.service-line,\.service-line:not\(:last-child\)\{min-height:0\}/);
   assert.match(desk,/display:grid;grid-template-rows:0fr/);
   assert.match(desk,/aria-hidden="false"\]\{grid-template-rows:1fr\}/);
-  assert.match(desk,/grid-template-rows \.45s cubic-bezier\(\.38,0,\.25,1\)/);
+  assert.doesNotMatch(desk,/transition:grid-template-rows/);
   assert.match(desk,/prefers-reduced-motion:no-preference/);
   assert.equal(DESKTOP_FOLD_MS,450);
 });
 
-test('desktop keeps the midpoint cue but waits for eased layout to settle before handing off',()=>{
-  const originals=new Map(),frames=[],timers=new Map(),events={};
-  const stub=(key,value)=>{originals.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});};
-  let y=0,id=0,refreshes=0;
-  const scrollCalls=[];
-  stub('window',{get scrollY(){return y;},scrollTo(...args){scrollCalls.push(args);}});
-  stub('innerHeight',800);
-  stub('matchMedia',()=>({matches:false,addEventListener(){}}));
-  stub('addEventListener',(k,fn)=>events[k]=fn);
-  stub('requestAnimationFrame',fn=>{frames.push(fn);return ++id;});
-  stub('setTimeout',(fn,ms)=>{timers.set(++id,{fn,ms});return id;});
-  stub('clearTimeout',key=>timers.delete(key));
-  const node=()=>({attrs:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(){}});
-  const rows=['strategy','design','development'].map((service,i)=>{
-    const button=node(),note=node();
-    return {dataset:{service},button,
-      querySelector(selector){return selector==='button'?button:selector==='.service-note'?note:null;},
-      getBoundingClientRect(){return {top:500+200*i-y,bottom:700+200*i-y};}};
-  });
-  const section={...node(),dataset:{},querySelectorAll:()=>rows};
-  const paint=()=>{while(frames.length)frames.splice(0).forEach(f=>f());};
-  const scroll=next=>{y=next;events.scroll();paint();};
-  const finish=()=>{
-    for(const [key,{fn,ms}] of [...timers]){
-      assert.equal(ms,450);
-      timers.delete(key);fn();
-    }
-    paint();
-  };
-  try{
-    mountServices(section,{onLayoutChange:()=>refreshes++});paint();
-    scroll(90);
+test('desktop holds both forward headings and reverse tails through layout commits',()=>{
+  phoneHarness({desktop:true},({section,rows,scroll,frame,offsets,animations,y})=>{
+    scroll(234);frame(600);
     assert.equal(section.dataset.active,'strategy');
-    scroll(300);
-    assert.equal(section.dataset.active,'strategy');
-    finish();
+    scroll(1066);
     assert.equal(section.dataset.active,'design');
-    finish();
-    scroll(90);
-    assert.equal(section.dataset.active,'strategy');
-    finish();
-    assert.equal(refreshes,3);
-    assert.deepEqual(scrollCalls,[]);
-    assert.deepEqual(rows.map(row=>row.button.attrs['aria-expanded']),['true','false','false']);
-  }finally{
-    for(const [key,value] of originals)if(value)Object.defineProperty(globalThis,key,value);else delete globalThis[key];
-  }
+    assert.equal(rows[1].button.getBoundingClientRect().top,416);
+    assert.deepEqual(offsets,[-700]);
+    assert.equal(animations.at(-1).options.duration,450);
+    frame(600);
+    assert.equal(rows[1].button.getBoundingClientRect().top,416);
+    scroll(1198);frame(600);
+    assert.equal(section.dataset.active,'development');
+    assert.equal(rows[2].button.getBoundingClientRect().top,416);
+    scroll(402);frame(600);
+    assert.equal(section.dataset.active,'design');
+    assert.equal(rows[1].getBoundingClientRect().bottom,512);
+    assert.ok(rows[1].button.getBoundingClientRect().top<0);
+    assert.equal(animations.at(-1).frames[0].transform,'translateY(700px)');
+    assert.deepEqual(offsets,[-700,-700,700]);
+    const after=y();frame(600);
+    assert.equal(y(),after);
+    assert.deepEqual(rows.map(row=>row.button.attrs['aria-expanded']),['false','true','false']);
+  });
 });
 
 test('desktop type distinguishes the package copy from the optional list without spacing closed rows',()=>{

@@ -1,7 +1,8 @@
-// The phone layout is committed once per handoff. Only the visible exit
-// and the incoming panel are animated; neither animation owns layout.
+// Commit disclosure layout once, then animate the visible handoff, not row height.
 export const PHONE_SETTLE_MS=125;
 export const DESKTOP_FOLD_MS=450;
+const DESKTOP_FORWARD_CUE=.52, DESKTOP_RETURN_CUE=.36, DESKTOP_REVERSE_CLOSE_CUE=.64;
+const DESKTOP_EASE='cubic-bezier(.38,0,.25,1)';
 export const PHONE_FORWARD_CUE=.50;
 export const PHONE_REVERSE_TAIL_CUE=.30, PHONE_REVERSE_CLOSE_CUE=.60;
 export const PHONE_OPEN_MS=756, PHONE_CLOSE_MS=672;
@@ -10,8 +11,24 @@ const OPEN_EASE='cubic-bezier(.40,0,.23,1)';
 const CLOSE_EASE='cubic-bezier(.40,0,.34,1)';
 const CONTROLLED_SCROLL_MS=145;
 
-export function serviceInFocus(rows,y) {
-  return rows.findIndex(({top,bottom})=>y>=top&&y<bottom);
+export function desktopCue(heads,rows,active,height,direction,held=-1,navBottom=0){
+  if(direction>0){
+    const top=Math.max(navBottom+16,height*.20);
+    for(let i=heads.length-1;i>active;i--){
+      if(i!==held&&heads[i].top>=top&&heads[i].top<=height*DESKTOP_FORWARD_CUE)
+        return {index:i,anchor:'head'};
+    }
+    if(active>=0&&rows.at(-1).bottom<=navBottom)return {index:-1,anchor:'end'};
+  }else{
+    if(active>=0&&heads[active].top<height*DESKTOP_REVERSE_CLOSE_CUE)return null;
+    for(let i=(active<0?rows.length:active)-1;i>=0;i--){
+      const bottom=rows[i].bottom;
+      if(i!==held&&bottom>=Math.max(navBottom+32,height*DESKTOP_RETURN_CUE)&&bottom<=height*.72)
+        return {index:i,anchor:'tail'};
+    }
+    if(active>=0&&(active===0||heads[active].top>=height*.80))return {index:-1,anchor:'head'};
+  }
+  return null;
 }
 
 export function phoneNextService(heads,active,height,direction,held=-1){
@@ -57,8 +74,8 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   const notes=rows.map(row=>row.querySelector('.service-note'));
   const media=rows.map(row=>row.querySelector('.service-media'));
   const nav=typeof document!=='undefined'?document.querySelector('.mast'):null;
-  let active=-1,zone=-1,paint=0,override=false,held=-1;
-  let desktopFoldTimer=0,desktopFoldY=0;
+  let active=-1,paint=0,held=-1;
+  let desktopY=window.scrollY,desktopHeld=-1;
   let timer=0,touching=false,sampleY=window.scrollY,sampleTime=-Infinity;
   let direction=0,travel=0,fast=false,slowSince=null,slowTravel=0,browseSettled=false,fold=null;
   const placeMedia=()=>{
@@ -84,6 +101,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     if(!fold)return;
     const current=fold;fold=null;
     delete section.dataset.phoneFolding;
+    delete section.dataset.desktopFolding;
     current.exit?.remove();
     for(const animation of current.animations){
       animation.onfinish=null;
@@ -98,10 +116,11 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   const sampleReset=()=>{
     sampleY=window.scrollY;direction=0;travel=0;fast=false;slowSince=null;slowTravel=0;browseSettled=false;
   };
-  const phoneSwap=(index,{measure,target,animate=false,movement=1}={})=>{
+  const swap=(index,{measure,target,animate=false,movement=1,desktop=false}={})=>{
     clearTimeout(timer);timer=0;clearFold();
     const heading=buttons[index];
     const outgoing=notes[active];
+    const outgoingIndex=active;
     const exitRow=rows[index]??rows[active];
     const incoming=notes[index];
     const revealBody=incoming?.querySelector('.service-note-body');
@@ -133,13 +152,18 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
         exitCopy=clone;
       }
     }
-    section.dataset.phoneForward=String(!!(canReveal||exit));
+    const desktopMoves=desktop&&canAnimate&&outgoingIndex>=0?
+      [buttons[outgoingIndex],rows[outgoingIndex].querySelector('.service-outcome'),media[outgoingIndex]]
+        .filter(el=>el?.animate).map(el=>({el,before:el.getBoundingClientRect().top})):[];
+    if(desktop)section.dataset.desktopFolding='true';
+    else section.dataset.phoneForward=String(!!(canReveal||exit));
     setActive(index);
     if(read){
       const shift=read()-before;
       if(Math.abs(shift)>1)window.scrollTo({top:window.scrollY+shift,behavior:'instant'});
     }
-    sampleReset();
+    if(desktop)desktopY=window.scrollY;
+    else sampleReset();
     if(canReveal||exit){
       const state={exit,revealWindow:null,revealBody,animations:[]};
       const slide=(el,from,to,options)=>{
@@ -149,7 +173,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
         return effect;
       };
       fold=state;
-      section.dataset.phoneFolding='true';
+      if(!desktop)section.dataset.phoneFolding='true';
       let close=null,reveal=null;
       if(exit){
         const anchor=exitRow.getBoundingClientRect();
@@ -157,7 +181,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
         Object.assign(exit.style,{top:(box.top+actual-before-anchor.top)+'px',
           left:(box.left-anchor.left)+'px',width:box.width+'px',height:box.height+'px'});
         exitRow.append(exit);
-        const timing={duration:PHONE_CLOSE_MS,easing:CLOSE_EASE};
+        const timing=desktop?{duration:DESKTOP_FOLD_MS,easing:DESKTOP_EASE}:{duration:PHONE_CLOSE_MS,easing:CLOSE_EASE};
         // Close away from the next reveal: up for a lower heading,
         // down for an earlier one. Solid contents retain the same short glide.
         slide(exitCopy,0,movement*Math.max(0,box.height-12),timing);
@@ -173,9 +197,14 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
         revealWindow.append(revealBody);
         state.revealWindow=revealWindow;
         const revealHeight=Math.max(1,Math.ceil(revealWindow.getBoundingClientRect().height));
-        const timing={duration:PHONE_OPEN_MS,easing:OPEN_EASE,delay:exit?PHONE_HANDOFF_LEAD_MS:0};
+        const timing=desktop?{duration:DESKTOP_FOLD_MS,easing:DESKTOP_EASE,delay:exit?90:0}:
+          {duration:PHONE_OPEN_MS,easing:OPEN_EASE,delay:exit?PHONE_HANDOFF_LEAD_MS:0};
         slide(revealBody,movement*Math.max(0,revealHeight-10),0,timing);
         reveal=slide(revealWindow,-movement*revealHeight,0,timing);
+      }
+      for(const {el,before} of desktopMoves){
+        const top=el.getBoundingClientRect().top;
+        if(Math.abs(before-top)>1)slide(el,before-top,0,{duration:DESKTOP_FOLD_MS,easing:DESKTOP_EASE});
       }
       const start=document.timeline?.currentTime;
       if(Number.isFinite(start))for(const effect of state.animations)effect.startTime=start;
@@ -186,9 +215,13 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
         // Refresh the 3D scroll mapping after, not during, the visual handoff.
         // Refresh does not change which accordion panel is open.
         requestAnimationFrame(onLayoutChange);
-        if(!touching&&travel>=8)quietTimer();
+        if(desktop&&Math.abs(window.scrollY-desktopY)>2)queue();
+        if(!desktop&&!touching&&travel>=8)quietTimer();
       };
-    }else requestAnimationFrame(onLayoutChange);
+    }else{
+      if(desktop)delete section.dataset.desktopFolding;
+      requestAnimationFrame(onLayoutChange);
+    }
   };
   const evaluatePhone=(movement,{initial=false}={})=>{
     if(!mobile.matches||reduced||motion?.paused||fold)return;
@@ -199,11 +232,11 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     const last=rows.at(-1);
     const lastBounds=last?.getBoundingClientRect();
     if(active>=0&&movement>0&&lastBounds?.bottom<=0){
-      phoneSwap(-1,{measure:()=>last.getBoundingClientRect().bottom,target:lastBounds.bottom});
+      swap(-1,{measure:()=>last.getBoundingClientRect().bottom,target:lastBounds.bottom});
       return;
     }
     if(active>=0&&movement<0&&rows[0]?.getBoundingClientRect().top>=innerHeight){
-      phoneSwap(-1);
+      swap(-1);
       return;
     }
     if(!initial&&travel<8)return;
@@ -217,17 +250,17 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       if(previous>=0){
         // Unfold above the trailing edge. Preserve that edge in the same
         // screen position when the real panel height enters document flow.
-        phoneSwap(previous,{animate:true,movement,
+        swap(previous,{animate:true,movement,
           measure:()=>rows[previous].getBoundingClientRect().bottom,target:bounds[previous].bottom});
       }else if(activeHeading){
-        phoneSwap(-1,{animate:true,movement,
+        swap(-1,{animate:true,movement,
           measure:()=>activeHeading.getBoundingClientRect().top,target:activeTop});
       }
       return;
     }
     const heads=buttons.map(button=>button.getBoundingClientRect());
     const next=phoneNextService(heads,active,innerHeight,movement,held);
-    if(next>=0)phoneSwap(next,{animate:true,movement});
+    if(next>=0)swap(next,{animate:true,movement});
   };
   function settlePhone(){
     timer=0;
@@ -238,38 +271,25 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     if(direction)evaluatePhone(direction);
     travel=0;
   }
-  const clearDesktopFold=()=>{
-    clearTimeout(desktopFoldTimer);desktopFoldTimer=0;
-    delete section.dataset.desktopFolding;
-  };
-  const desktopSwap=index=>{
-    if(index===active)return;
-    clearDesktopFold();
-    if(reduced||motion?.paused){
-      setActive(index);
-      requestAnimationFrame(onLayoutChange);
-      return;
-    }
-    // Keep the midpoint trigger, but don't let the animating row sizes
-    // retrigger it. Resume with real scroll travel after the fold settles.
-    desktopFoldY=window.scrollY;
-    section.dataset.desktopFolding='true';
-    setActive(index);
-    desktopFoldTimer=setTimeout(()=>{
-      const moved=Math.abs(window.scrollY-desktopFoldY)>2;
-      clearDesktopFold();
-      requestAnimationFrame(()=>{
-        onLayoutChange();
-        if(moved&&!mobile.matches)queue();
-      });
-    },DESKTOP_FOLD_MS);
-  };
   const sync=()=>{
     paint=0;
-    if(mobile.matches||reduced||motion?.paused||desktopFoldTimer)return;
-    const next=serviceInFocus(rows.map(row=>row.getBoundingClientRect()),innerHeight*.57);
-    if(next!==zone){zone=next;override=false;}
-    if(!override)desktopSwap(zone);
+    if(mobile.matches||reduced||motion?.paused||fold)return;
+    const y=window.scrollY,delta=y-desktopY;
+    if(Math.abs(delta)<2)return;
+    desktopY=y;
+    const heads=buttons.map(button=>button.getBoundingClientRect());
+    const bounds=rows.map(row=>row.getBoundingClientRect());
+    if(desktopHeld>=0&&(bounds[desktopHeld].bottom<=0||bounds[desktopHeld].top>=innerHeight))desktopHeld=-1;
+    const movement=Math.sign(delta);
+    const cue=desktopCue(heads,bounds,active,innerHeight,movement,desktopHeld,
+      nav?.getBoundingClientRect().bottom??0);
+    if(!cue)return;
+    const {index,anchor}=cue;
+    const measure=anchor==='tail'?()=>rows[index].getBoundingClientRect().bottom:
+      anchor==='end'?()=>rows.at(-1).getBoundingClientRect().bottom:
+      ()=>buttons[index<0?activeBefore:index].getBoundingClientRect().top;
+    const activeBefore=active;
+    swap(index,{desktop:true,animate:true,movement,measure});
   };
   const phoneSample=time=>{
     paint=0;
@@ -299,12 +319,12 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     button.addEventListener('click',()=>{
       if(mobile.matches){
         held=i;
-        phoneSwap(active===i?-1:i,{measure:()=>button.getBoundingClientRect().top});
+        swap(active===i?-1:i,{measure:()=>button.getBoundingClientRect().top});
         return;
       }
-      if(!reduced)zone=serviceInFocus(rows.map(row=>row.getBoundingClientRect()),innerHeight*.57);
-      override=true;
-      desktopSwap(active===i?-1:i);
+      desktopHeld=i;
+      swap(active===i?-1:i,{desktop:true,animate:!reduced&&!motion?.paused,
+        movement:active>i?-1:1,measure:()=>button.getBoundingClientRect().top});
     });
   });
   section.addEventListener('keydown',event=>{
@@ -312,12 +332,18 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     if(mobile.matches){
       held=active;
       const button=buttons[active];
-      phoneSwap(-1,{measure:()=>button.getBoundingClientRect().top});
-    }else{override=true;desktopSwap(-1);}
+      swap(-1,{measure:()=>button.getBoundingClientRect().top});
+    }else{
+      desktopHeld=active;
+      const button=buttons[active];
+      swap(-1,{desktop:true,animate:!reduced&&!motion?.paused,movement:-1,
+        measure:()=>button.getBoundingClientRect().top});
+      button.focus?.({preventScroll:true});
+    }
   });
   const reset=()=>{
-    clearTimeout(timer);timer=0;zone=-1;held=-1;override=false;touching=false;
-    clearDesktopFold();clearFold();sampleReset();sampleTime=-Infinity;
+    clearTimeout(timer);timer=0;held=-1;desktopHeld=-1;desktopY=window.scrollY;touching=false;
+    clearFold();sampleReset();sampleTime=-Infinity;
     if(!reduced){
       if(mobile.matches)requestAnimationFrame(()=>evaluatePhone(1,{initial:true}));
       else queue();
@@ -346,7 +372,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     motion?.subscribe(paused=>{
       section.dataset.phoneStill=String(paused);
       if(!paused)reset();
-      else{clearTimeout(timer);timer=0;clearDesktopFold();clearFold();requestAnimationFrame(onLayoutChange);}
+      else{clearTimeout(timer);timer=0;clearFold();requestAnimationFrame(onLayoutChange);}
     });
     reset();
   }

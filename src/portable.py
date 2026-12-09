@@ -7,6 +7,8 @@ def url(path):
  mime='model/gltf-binary' if f.suffix=='.glb' else mimetypes.guess_type(path)[0]
  return 'data:'+mime+';base64,'+base64.b64encode(f.read_bytes()).decode()
 s=(source/'index.html').read_text()
+# Offline assets are inlined below. Don't embed the same GLBs again as preload hints.
+s=re.sub(r'<link [^>]*data-startup-preload[^>]*>\n?', '', s)
 s=re.sub(r'href="(assets/[^"]+)"',lambda m:'href="'+url(m[1])+'"',s)
 s=re.sub(r'src="(assets/[^"]+)"',lambda m:'src="'+url(m[1])+'"',s)
 style=(source/'site.css').read_text()

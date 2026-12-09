@@ -158,3 +158,77 @@ function meshTris(g){
   assert.ok(min>.002 && max<.025,g.material.name+' should stay close to the housing');
  }
 });
+
+test('startup renders the refreshed hardware before the WebGL handoff', () => {
+  const html=read('index.html');
+  assert.match(html, /id="poster" src="assets\/imac-poster-hardware\.webp" alt="" fetchpriority="high"/);
+  assert.doesNotMatch(html, /assets\/imac-poster\.webp/);
+  const still=readFileSync(resolve(root,'assets/imac-poster-hardware.webp'));
+  assert.equal(still.toString('ascii',8,16),'WEBPVP8X');
+  assert.ok((still[20]&0x10)!==0,'poster retains transparent edges');
+  assert.equal(still.readUIntLE(24,3)+1,708);
+  assert.equal(still.readUIntLE(27,3)+1,605);
+  assert.ok(still.length<43500,'poster remains smaller than the old still');
+});
+
+test('poster fits the neutral WebGL silhouette before the GLB is ready', () => {
+  const {runInNewContext}=require('node:vm');
+  const html=read('index.html');
+  const [,script]=html.match(/<script id="imac-poster-fit">([\s\S]*?)<\/script>/);
+  for (const [width,height,inset,expected] of [
+    [320,568,60,[80.47,205.01,270.08,394.17]],
+    [390,844,60,[98.52,320.97,326.82,546.85]],
+    [650,760,60,[160.75,180.95,558.08,586.78]],
+    [651,760,74,[183.96,220.84,524.70,565.87]],
+    [1440,900,74,[454.14,111.91,1104.25,792.06]]
+  ]) {
+    const v={};
+    const model={clientWidth:width,clientHeight:height,dataset:{},style:{setProperty:(k,x)=>v[k]=parseFloat(x)}};
+    const context={matchMedia:()=>({matches:false}),document:{
+      getElementById:()=>model,querySelector:()=>({offsetHeight:inset}),
+      body:{classList:{contains:()=>false}}
+    }};
+    runInNewContext(script,context);
+    const l=v['--poster-left'],t=v['--poster-top'],w=v['--poster-width'],h=v['--poster-height'];
+    const actual=[l+w*124/708,t,l+w*667/708,t+h*568/605];
+    assert.ok(actual.every((v,i)=>Math.abs(v-expected[i])<.5),`viewport ${width}: ${actual}`);
+    assert.equal(model.dataset.posterFit,'true');
+  }
+  for (const file of ['imac.glb','logo.glb']){
+    const line=html.split('\n').find(row=>row.includes('href="assets/'+file+'"'));
+    assert.match(line,/as="fetch" crossorigin="anonymous" media="\(prefers-reduced-motion: no-preference\)"/);
+  }
+});
+
+
+test('iMac startup draws before exposing the canvas and skips the hold below the hero', () => {
+  const {runInNewContext}=require('node:vm');
+  const source=read('../src/app.js');
+  const block=source.slice(source.lastIndexOf('  // The first draw compiles'));
+  assert.match(source,/resize\(\);[\s\S]*?render\(0,0,true\);/);
+  for(const [scrollY,lost] of [[0,false],[240,false],[0,true]]){
+    const events=[], c={
+      context:{isContextLost:()=>lost},scrollY,handoffDuration:140,handoffUntil:0,
+      requestAnimationFrame:fn=>{events.push(fn);return events.length;},frame(){},
+      render:(...args)=>events.push(args),
+      model:{style:{setProperty:(k,v)=>events.push([k,v])},dataset:new Proxy({},{
+        set:(target,k,v)=>{events.push([k,v]);return Reflect.set(target,k,v);}
+      })}
+    };
+    runInNewContext(block.slice(0,block.lastIndexOf('}')),c);
+    assert.equal(events.length,1,'the poster stays put before the next browser frame');
+    events.shift()(100);
+    if(lost){assert.deepEqual(events,[]);continue;}
+    assert.deepEqual(events[0],[0,0,scrollY===0]);
+    assert.deepEqual(events[1],['--poster-fade',scrollY===0?'140ms':'0ms']);
+    assert.deepEqual(events[2],['ready','true']);
+    assert.equal(c.handoffUntil,scrollY===0?240:0);
+  }
+});
+
+test('startup fades just the still so the backdrop cannot flash through both layers',()=>{
+  const css=read('site.css').split('/* Reveal the fully drawn canvas')[1];
+  assert.match(css,/\.model #poster\{z-index:1\}/);
+  assert.match(css,/transition:opacity var\(--poster-fade,0ms\) linear/);
+  assert.doesNotMatch(css,/canvas\{transition/);
+});

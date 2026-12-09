@@ -163,6 +163,8 @@ async function start(){
   let stageWidth=1,stageHeight=1,navInset=0;
   const narrow=()=>stageWidth<651;
   let paused=false, modelVisible=true, last=0, logoTime=0, raf, baseDistance=5;
+  const handoffDuration=140;
+  let handoffUntil=0;
   let pointer=null, heroTop=0, heroLeft=0;
   const projected=new T.Vector3();
   const updateHeroBounds=()=>{
@@ -222,8 +224,8 @@ async function start(){
     measureLanding();
     if(paused||thumb) render(0);
   }
-  function render(dt,aimDt=dt){
-    const p=m.p;
+  function render(dt,aimDt=dt,holdPose=false){
+    const p=holdPose?0:m.p;
     // Faster through the broadside, slower at both ends, and always reversible.
     // This symmetric curve keeps the settled 0° / 180° / 360° landmarks exact.
     const spin=p-.74*Math.sin(Math.PI*2*p)/(Math.PI*2);
@@ -233,7 +235,7 @@ async function start(){
     const yaw=.27+.20*sweep+.14*lift*lift;
     mac.rotation.set(-.085+Math.PI*2*spin,yaw,bank);
     camera.position.z=baseDistance;
-    const landing=finalLift*framing.contact;
+    const landing=holdPose?0:finalLift*framing.contact;
     const driftX=lift*(.12+.22*sweep);
     const driftY=.115*lift*lift;
     // Camera distance and scale do not change; the Mac follows a shallow arc.
@@ -246,12 +248,12 @@ async function start(){
     const glow=`${haloX.toFixed(2)}% ${haloY.toFixed(2)}%`;
     if(glow!==glowPosition){model.style.setProperty('--glow-center',glow);glowPosition=glow;}
     camera.updateMatrixWorld();
-    updateAim(aimDt,spin);
+    if(!holdPose)updateAim(aimDt,spin);
     shadow.position.set(.04+driftX,-1.01+landing+.40*driftY,.10);
     shadow.material.opacity=1-.35*lift;
     logoTime+=dt;
     logoPivot.rotation.y=thumb?-.18:Math.sin(logoTime*.9)*.67;
-    logoPivot.rotation.x=thumb?.08:Math.cos(logoTime*.65)*.13;
+    logoPivot.rotation.x=thumb?.08:Math.min(1,logoTime/.20)*Math.cos(logoTime*.65)*.13;
     crtElapsed+=aimDt;
     // Give the main scroll-linked render priority. The small CRT scene only
     // needs to update when visible, at a lower cadence on a phone.
@@ -272,7 +274,9 @@ async function start(){
   }
   function frame(t){
     const dt=last?Math.min((t-last)/1000,.10):0;last=t;
-    if(!paused&&modelVisible&&!document.hidden){
+    if(t<handoffUntil&&scrollY<=1&&!document.hidden){
+      render(0,0,true);
+    }else if(!paused&&modelVisible&&!document.hidden){
       if(isMobile()){
         const moving=t-scrollAt<SCROLL_SETTLE_MS||Math.abs(lastModelProgress-m.p)>.0005;
         if(moving!==lastMotion){
@@ -299,9 +303,9 @@ async function start(){
   });
   visibility.observe(model);
   if(thumb){const pose=Number(modes.get('thumb'));m.p=Number.isFinite(pose)?gsap.utils.clamp(0,1,pose):0;}
-  resize();render(0);
-  model.dataset.ready='true';
-  if(thumb)return;
+  resize();
+  if(thumb){render(0);model.dataset.ready='true';return;}
+  render(0,0,true);
   const clearPointer=()=>{pointer=null;};
   const trackPointer=event=>{
     if(event.pointerType==='touch'||!finePointer.matches){clearPointer();return;}
@@ -377,5 +381,15 @@ async function start(){
     delete document.body.dataset.scrollTheme;document.body.style.removeProperty('--page-mint');document.body.style.removeProperty('--mint-opacity');visibility.disconnect();cancelAnimationFrame(raf);
     model.dataset.ready='false';document.body.classList.add('static');
   });
-  raf=requestAnimationFrame(frame);
+  // The first draw compiles the shaders with the still in place. On the
+  // next frame, draw again before lifting the still off the live canvas.
+  raf=requestAnimationFrame(t=>{
+    if(context.isContextLost())return;
+    const atHero=scrollY<=1;
+    render(0,0,atHero);
+    handoffUntil=atHero?t+handoffDuration:0;
+    model.style.setProperty('--poster-fade',`${atHero?handoffDuration:0}ms`);
+    model.dataset.ready='true';
+    raf=requestAnimationFrame(frame);
+  });
 }

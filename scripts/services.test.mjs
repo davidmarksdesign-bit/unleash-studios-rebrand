@@ -99,7 +99,7 @@ function phoneHarness({reduced=false,animated=false}={},check){
   const originals=new Map();
   const inject=(name,value)=>{originals.set(name,Object.getOwnPropertyDescriptor(globalThis,name));Object.defineProperty(globalThis,name,{configurable:true,writable:true,value});};
   const frames=[],listeners={},timers=new Map(),offsets=[],canceled=new Set();
-  let now=0,spacer=null;
+  let now=0,spacer=null,spacerAfter=-1;
   const animations=[];
   let y=0,id=0,refreshes=0;
   inject('innerHeight',800);
@@ -123,11 +123,11 @@ function phoneHarness({reduced=false,animated=false}={},check){
       note.animate=function(k,o){return animate(this,k,o);};
     }
     const getBoundingClientRect=()=>{
-      const top=650+i*132-y+(spacer?.actual??0)+rows.slice(0,i).reduce((sum,row)=>sum+height(row),0);
+      const top=650+i*132-y+(i>spacerAfter?(spacer?.actual??0):0)+rows.slice(0,i).reduce((sum,row)=>sum+height(row),0);
       return {top,bottom:top+132+height(rows[i])};
     };
     button.getBoundingClientRect=()=>{const {top}=getBoundingClientRect();return {top,bottom:top+44};};
-    return {dataset:{service},button,note,getBoundingClientRect,querySelector:s=>s==='button'?button:s==='.service-note'?note:null};
+    return {dataset:{service},button,note,getBoundingClientRect,after(node){spacer=node;spacerAfter=i;},querySelector:s=>s==='button'?button:s==='.service-note'?note:null};
   });
   const animate=(el,{height},{duration})=>{
     const from=parseFloat(height[0]),to=parseFloat(height[1]);
@@ -135,7 +135,7 @@ function phoneHarness({reduced=false,animated=false}={},check){
     const action={startTime:now,el,from,to,duration,done:false,cancel(){this.done=true;delete el.actual;}};
     animations.push(action);return action;
   };
-  const section={...part(),dataset:{},querySelectorAll:()=>rows,prepend(node){spacer=node;}};
+  const section={...part(),dataset:{},querySelectorAll:()=>rows};
   if(animated)inject('document',{timeline:{get currentTime(){return now;}},createElement(){
     return {...part(),animate(k,o){return animate(this,k,o);},remove(){if(spacer===this)spacer=null;}};
   }});
@@ -342,4 +342,33 @@ test('phone preview loads from the hero and keeps the extra collapsed spacing',(
   assert.match(css,/margin-bottom:calc\(10px \+ 1rem\)/);
   assert.match(app,/modes.has\('preview'\)&&!location.hash/);
   assert.match(app,/history.scrollRestoration='manual'/);
+});
+
+test('a single flick past the new offer cannot consume its introduction or cascade to the next',()=>{
+  phoneHarness({animated:true},({section,rows,scroll,touch,release,settle,frame})=>{
+    scroll(210);frame(PHONE_OPEN_MS);settle();
+    touch();scroll(1082,false);frame(150);
+    assert.equal(section.dataset.active,'design');
+    scroll(2340,false);frame(PHONE_OPEN_MS); // Same flick carries past Design's tail.
+    release();settle();
+    assert.equal(section.dataset.active,'design');
+    assert.equal(rows[1].button.getBoundingClientRect().top,272);
+    frame(120);settle();
+    assert.equal(section.dataset.active,'design');
+    scroll(1214,false);frame(PHONE_OPEN_MS);settle();
+    assert.equal(section.dataset.active,'development');
+  });
+});
+
+test('a flick that passes Development by a small amount still lands on its introduction',()=>{
+  phoneHarness({animated:true},({section,rows,scroll,touch,release,settle,frame})=>{
+    scroll(210);frame(PHONE_OPEN_MS);settle();
+    scroll(1082);frame(PHONE_OPEN_MS);settle();
+    touch();scroll(1214,false);frame(200);
+    scroll(2460,false);frame(PHONE_OPEN_MS);
+    release();settle();
+    assert.equal(section.dataset.active,'development');
+    assert.equal(rows[2].button.getBoundingClientRect().top,272);
+    assert.equal(rows[1].button.attrs['aria-expanded'],'false');
+  });
 });

@@ -6,6 +6,8 @@ export const PHONE_FORWARD_CUE=.50;
 const FOLD_EASE='cubic-bezier(.42,0,.25,1)';
 export const PHONE_OPEN_MS=460, PHONE_CLOSE_MS=370;
 const PHONE_SCROLL_DEADBAND=12;
+const PHONE_TAIL_GRACE=.05;
+const PHONE_INTRO_LINE=.29;
 
 export function serviceInFocus(rows,y) {
   return rows.findIndex(({top,bottom})=>y>=top&&y<bottom);
@@ -49,7 +51,8 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   const media=rows.map(row=>row.querySelector('.service-media'));
   let active=-1,zone=-1,paint=0,override=false,held=-1;
   let timer=0,touching=false,settledY=window.scrollY,forwardPaint=0,pendingForward=-1;
-  let fold=null,forwardFloor=-Infinity;
+  let fold=null,forwardFloor=-Infinity,nextForwardCue=-Infinity;
+  const forwardReady=()=>window.scrollY>=Math.max(forwardFloor,nextForwardCue)-1;
   const placeMedia=()=>{
     rows.forEach((row,i)=>{
       if(!media[i])return;
@@ -107,10 +110,13 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     if(!fold?.done)return;
     const {heading,anchor,index}=fold;
     const top=heading.getBoundingClientRect().top;
-    // Momentum can continue after the animation ends. Recover from the
-    // settled position only, and don't pull visitors back from the footer.
-    const recover=top<innerHeight*.22
-      &&rows[index].getBoundingClientRect().bottom>0?innerHeight*.34:null;
+    // Allow a little overshoot: the same flick can carry the whole new
+    // panel above the viewport before its fold has even finished.
+    // Don't intercept a later gesture or a genuine scroll to the footer.
+    const tail=rows[index].getBoundingClientRect().bottom;
+    const introLine=(index===0?.22:PHONE_INTRO_LINE)*innerHeight;
+    const recover=!fold.newGesture&&top<introLine&&tail>-innerHeight*PHONE_TAIL_GRACE
+      ?innerHeight*.34:null;
     // Resize exactly once after the paired animations. The temporary spacer
     // has offset every lost pixel above the incoming heading until now.
     clearFold();
@@ -119,6 +125,11 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     if(Math.abs(offset)>1)window.scrollTo({top:window.scrollY+offset,behavior:'instant'});
     settledY=window.scrollY;
     forwardFloor=settledY+Math.min(96,innerHeight*.12);
+    // Set the next cue in the settled layout. Neither the outgoing fold's
+    // height change nor its corrective scroll can satisfy this new cue.
+    nextForwardCue=buttons[index+1]
+      ?settledY+buttons[index+1].getBoundingClientRect().top-innerHeight*PHONE_FORWARD_CUE
+      :-Infinity;
     if(!closeDevelopmentOutsideView())requestAnimationFrame(onLayoutChange);
   };
   const smoothForward=(index,top,anchor)=>{
@@ -131,7 +142,9 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     if(spacer){
       spacer.className='service-fold-balance';
       spacer.setAttribute('aria-hidden','true');
-      section.prepend(spacer);
+      // The balance belongs between offers, not above the entire section.
+      // This keeps earlier headings from moving as the outgoing panel folds.
+      rows[active].after(spacer);
     }
     if(outgoing){
       outgoing.dataset.phoneFold='closing';
@@ -142,7 +155,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     setActive(index);
     const openHeight=body.scrollHeight;
     const state={incoming,outgoing,spacer,heading:buttons[index],anchor:anchor!==top?anchor:null,
-      index,animations:[],done:false};
+      index,animations:[],done:false,newGesture:false};
     fold=state;
     section.dataset.phoneFolding='true';
     if(!openHeight){clearFold();return false;}
@@ -181,7 +194,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     const caught=direction>0&&pendingForward===active+1&&pendingForward!==held
       &&rows.at(-1).getBoundingClientRect().bottom>0?pendingForward:-1;
     pendingForward=-1;
-    const next=active>=0&&direction>0&&window.scrollY<forwardFloor?-1
+    const next=active>=0&&direction>0&&!forwardReady()?-1
       :caught>=0?caught:phoneNextService(heads,active,innerHeight,direction,held);
     if(next>=0){
       const heading=buttons[next],top=heads[next].top;
@@ -192,7 +205,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
         if(smoothForward(next,top,anchor))return;
       }
       phoneSwap(next,()=>heading.getBoundingClientRect().top,anchor);
-      if(direction<0)forwardFloor=-Infinity;
+      if(direction<0){forwardFloor=-Infinity;nextForwardCue=-Infinity;}
       return;
     }
     if(active<0)return;
@@ -229,7 +242,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     if(top<=line&&bottom>0){
       // The just-opened panel needs fresh scroll travel, not a fresh touch
       // event. iOS may keep the same gesture alive through the handoff.
-      if(active>=0&&window.scrollY<forwardFloor)return;
+      if(active>=0&&!forwardReady())return;
       pendingForward=i;
       // At normal scroll speed the reveal begins at the line, without
       // waiting for release. A fast swipe can still use the settled path.
@@ -248,7 +261,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   buttons.forEach((button,i)=>{
     button.addEventListener('click',()=>{
       if(mobile.matches){
-        held=i;pendingForward=-1;
+        held=i;pendingForward=-1;nextForwardCue=-Infinity;forwardFloor=-Infinity;
         section.dataset.phoneForward='false';
         const measure=()=>button.getBoundingClientRect().top,top=measure();
         clearFold();
@@ -270,7 +283,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     }else{override=true;setActive(-1);}
   });
   const reset=()=>{
-    clearTimeout(timer);timer=0;zone=-1;held=-1;pendingForward=-1;override=false;touching=false;forwardFloor=-Infinity;
+    clearTimeout(timer);timer=0;zone=-1;held=-1;pendingForward=-1;override=false;touching=false;forwardFloor=-Infinity;nextForwardCue=-Infinity;
     clearFold();
     settledY=window.scrollY;
     if(!reduced){
@@ -284,10 +297,13 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   });
   if(!reduced){
     addEventListener('scroll',scroll,{passive:true});
-    addEventListener('resize',()=>{if(!mobile.matches)queue();});
+    addEventListener('resize',()=>{
+      if(!mobile.matches)queue();
+      else nextForwardCue=-Infinity; // The mobile browser chrome can resize the reading line.
+    });
     addEventListener('touchstart',()=>{
       if(!mobile.matches)return;
-      touching=true;pendingForward=-1;if(fold)fold.anchor=null;clearTimeout(timer);timer=0;
+      touching=true;pendingForward=-1;if(fold){fold.anchor=null;fold.newGesture=true;}clearTimeout(timer);timer=0;
     },{passive:true});
     const release=event=>{
       if(!mobile.matches||event.touches.length)return;

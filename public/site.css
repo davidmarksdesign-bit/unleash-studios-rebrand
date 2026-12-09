@@ -89,18 +89,24 @@ html{scroll-padding-top:74px}
 .nav-links a,.nav-cta,.nav-brand{min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
 .nav-brand{justify-content:center;width:44px;color:var(--clay)}
 .nav-cta{justify-self:end;text-decoration:underline;text-underline-offset:.14em;text-decoration-thickness:.085em}
-/* Sweep a hard edge through the glyphs without moving the link. */
+/* Both layers share one horizontal position, so the underline tracks the glyph fill. */
 @media(hover:hover) and (pointer:fine) and (forced-colors:none){
   .mast{--nav-hover-ink:color-mix(in srgb,var(--clay),var(--charcoal) calc(var(--page-mint,0%) * .25))}
   .mast :is(.nav-links a,.nav-cta):hover{color:var(--nav-hover-ink,var(--clay))}
   @supports (background-clip:text) or (-webkit-background-clip:text){
     .mast :is(.nav-links a,.nav-cta){
-      background-image:linear-gradient(90deg,var(--nav-hover-ink,var(--clay)) 50%,var(--ink) 50%);
-      background-size:200% 100%;background-position:100% 0;background-repeat:no-repeat;
-      -webkit-background-clip:text;background-clip:text;
-      -webkit-text-fill-color:transparent;text-decoration-color:var(--ink);
+      background-image:
+        linear-gradient(90deg,var(--nav-hover-ink,var(--clay)) 50%,var(--ink) 50%),
+        linear-gradient(90deg,var(--nav-hover-ink,var(--clay)) 50%,transparent 50%);
+      background-size:200% 100%,200% max(1px,.085em);
+      background-position:100% 0,100% calc(50% + .62em);
+      background-repeat:no-repeat;
+      -webkit-background-clip:text,padding-box;background-clip:text,padding-box;
+      -webkit-text-fill-color:transparent;text-decoration:none;
     }
-    .mast :is(.nav-links a,.nav-cta):hover{background-position:0 0}
+    .mast :is(.nav-links a,.nav-cta):hover{
+      background-position:0 0,0 calc(50% + .62em);text-decoration:none;
+    }
     @media(prefers-reduced-motion:no-preference){
       .mast :is(.nav-links a,.nav-cta){transition:background-position .32s cubic-bezier(.25,.65,.35,1)}
     }

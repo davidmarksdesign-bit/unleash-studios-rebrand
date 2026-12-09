@@ -342,6 +342,8 @@ test('phone preview loads from the hero and keeps the extra collapsed spacing',(
   assert.match(css,/margin-bottom:calc\(10px \+ 1rem\)/);
   assert.match(app,/modes.has\('preview'\)&&!location.hash/);
   assert.match(app,/history.scrollRestoration='manual'/);
+  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+  assert.match(html,/<head>[\s\S]*?history.scrollRestoration='manual'[\s\S]*?pageshow[\s\S]*?<\/head>/);
 });
 
 test('a single flick past the new offer cannot consume its introduction or cascade to the next',()=>{

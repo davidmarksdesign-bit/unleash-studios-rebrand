@@ -47,3 +47,21 @@ test('portable geometry keeps its detail within the model download budget', () =
     assert.equal(triangles,triangleCount,file);
   }
 });
+
+test('brand metadata uses static, absolute share URLs and the Clay on Paper Passage favicon', () => {
+  const head = read('index.html').split('</head>')[0];
+  assert.match(head, /<title>Unleash Studios \| Web Design &amp; Development<\/title>/);
+  assert.doesNotMatch(head, /iMac Hero Prototype/);
+  assert.match(head, /property="og:title" content="Unleash Studios \| Web Design &amp; Development"/);
+  assert.match(head, /property="og:url" content="https:\/\/unleashstudios.dev\/"/);
+  const [,card] = head.match(/property="og:image" content="https:\/\/unleashstudios.dev\/(assets\/[^"]+)"/);
+  assert.equal(readFileSync(resolve(root, card)).toString('ascii', 8, 12), 'WEBP');
+  for(const file of ['favicon.ico','favicon-clay-circle.svg','apple-touch-icon.png']){
+    assert.ok(head.includes(`href="${file}`));
+    assert.ok(existsSync(resolve(root, file)));
+  }
+  const icon = read('favicon-clay-circle.svg');
+  assert.match(icon, /#A45440/);
+  assert.match(icon, /<circle [^>]*fill="#FAF8F2"/);
+  assert.doesNotMatch(icon, /#222826|<image/);
+});

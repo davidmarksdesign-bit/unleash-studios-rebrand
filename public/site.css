@@ -252,34 +252,15 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   .service-individual-list{font-size:14px;line-height:1.4;gap:4px;margin-top:6px}
 }
 @media(max-width:650px){
-  /* Automatic panels reserve exactly their natural reading space. No resize
-     or programmatic scroll competes with iOS touch momentum at a handoff. */
-  .services[data-phone-flow="true"] .service-line{background:transparent}
-  .services[data-phone-flow="true"] .service-line h3,
-  .services[data-phone-flow="true"] .service-outcome,
-  .services[data-phone-flow="true"] .service-note-body{background:var(--chalk)}
-  .services[data-phone-flow="true"] .service-outcome{width:100%}
-  /* Adjacent details may be on screen together. Only the current heading
-     gets the Clay sweep, even while the outgoing copy remains readable. */
-  .services[data-phone-flow="true"] .service-line:not([data-current="true"]) button[aria-expanded="true"]:not(:focus-visible) .service-label{
-    color:var(--charcoal);text-decoration:none;background-position:100% 0,100% 100%
+  html{overflow-anchor:none}
+}
+@media(max-width:650px) and (prefers-reduced-motion:no-preference){
+  .services:not([data-phone-still="true"]) .service-note[aria-hidden="false"] .service-note-body{
+    animation:phone-service-slide .29s cubic-bezier(.23,.74,.28,1) both
   }
-  .services[data-phone-flow="true"] .service-note{
-    grid-template-rows:1fr;background:transparent;transition:visibility 0s .16s
-  }
-  .services[data-phone-flow="true"] .service-note[aria-hidden="false"]{transition-delay:0s}
-  .services[data-phone-flow="true"] .service-note-body{
-    opacity:0;transform:translateY(-16px);transition:opacity .16s ease-in
-  }
-  .services[data-phone-flow="true"] .service-note[aria-hidden="false"] .service-note-body{
-    opacity:1;transform:none;
-    transition:transform .32s cubic-bezier(.24,.72,.24,1),opacity .24s ease-out
-  }
-  .services[data-phone-still="true"] .service-note,
-  .services[data-phone-still="true"] .service-note-body{transition:none!important}
-  .services[data-phone-flow="true"] .service-media{display:block}
-  .services[data-phone-flow="true"] .service-media figure{
-    opacity:1;visibility:inherit;transform:none;clip-path:none;transition:none
-  }
+}
+@keyframes phone-service-slide{
+  from{opacity:.45;transform:translateY(-13px)}
+  to{opacity:1;transform:none}
 }
 @media(prefers-reduced-motion:reduce){.services *,.services *::after{transition:none!important}}

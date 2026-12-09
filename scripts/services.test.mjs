@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {serviceInFocus,phoneServiceZone,phoneNoteVisible,mountServices} from '../src/services.mjs';
+import {serviceInFocus,phoneNextService,mountServices} from '../src/services.mjs';
 import {readFileSync} from 'node:fs';
 test('service zones open and close in both scroll directions',()=>{
   const rows=[{top:100,bottom:214},{top:214,bottom:328},{top:328,bottom:442}];
@@ -86,116 +86,102 @@ test('all service headings use the nav’s synchronized Clay sweep',()=>{
   assert.match(css,/\.service-label\{transition:background-position \.32s cubic-bezier\(\.25,\.65,\.35,1\)/);
 });
 
-test('phone reveals animate contents without changing track height or writing the scroll position',()=>{
+
+test('phone details give up their space on close and slide visually without animating layout',()=>{
   const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
-  const js=readFileSync(new URL('../src/services.mjs',import.meta.url),'utf8');
-  assert.match(css,/\[data-phone-flow="true"\] \.service-note\{\s*grid-template-rows:1fr/);
-  assert.match(css,/transition:transform \.32s[^}]*opacity \.24s/);
-  assert.doesNotMatch(css,/transition:grid-template-rows/);
-  assert.doesNotMatch(js,/scroll(?:To|By)\s*\(/);
-  assert.match(js,/body.insertBefore\(media\[i\],body.querySelector\('\.service-individual'\)\)/);
-});
-
-const phoneRows=[{top:650,bottom:1480},{top:1482,bottom:2312},{top:2314,bottom:3144}];
-const zone=(y,previous)=>phoneServiceZone(phoneRows.map(({top,bottom})=>({top:top-y,bottom:bottom-y})),previous,800);
-
-test('phone zones stay fixed during forward and reverse handoffs',()=>{
-  assert.equal(zone(209,-1),-1);
-  assert.equal(zone(210,-1),0);
-  assert.equal(zone(1001,0),0);
-  assert.equal(zone(1002,0),1);
-  assert.equal(zone(1400,1),1);
-  assert.equal(zone(1834,1),2);
-  assert.equal(zone(2664,2),-1);
-  assert.equal(zone(2600,-1),2);
-  assert.equal(zone(1778,2),2);
-  assert.equal(zone(1777,2),1);
-  assert.equal(zone(946,1),1);
-  assert.equal(zone(945,1),0);
-  assert.equal(zone(114,0),0);
-  assert.equal(zone(113,0),-1);
-});
-
-test('small reverse bounces and row margins cannot retrigger adjacent panels',()=>{
-  assert.equal(zone(1002,0),1);
-  assert.equal(zone(985,1),1);
-  assert.equal(zone(1000,1),1);
-  assert.equal(zone(995,1),1);
-  assert.equal(zone(945,1),0);
-  assert.equal(zone(955,0),0);
+  assert.match(css,/\.service-note\[aria-hidden="false"\]\{grid-template-rows:1fr\}/);
+  assert.match(css,/grid-template-rows:0fr/);
+  assert.match(css,/animation:phone-service-slide/);
+  assert.doesNotMatch(css,/transition:grid-template-rows|data-phone-flow/);
 });
 
 function phoneHarness({reduced=false}={},check){
   const originals=new Map();
   const inject=(name,value)=>{originals.set(name,Object.getOwnPropertyDescriptor(globalThis,name));Object.defineProperty(globalThis,name,{configurable:true,writable:true,value});};
-  const queue=[],handlers={};
-  let y=0,reflows=0,measurements=0;
+  const frames=[],listeners={},timers=new Map(),offsets=[];
+  let y=0,id=0,refreshes=0;
   inject('innerHeight',800);
   inject('matchMedia',()=>({matches:true,addEventListener(){}}));
-  inject('addEventListener',(name,fn)=>{handlers[name]=fn;});
-  inject('requestAnimationFrame',fn=>queue.push(fn));
-  inject('window',{get scrollY(){return y;},scrollTo(){throw Error('unexpected scroll write');}});
+  inject('addEventListener',(name,fn)=>listeners[name]=fn);
+  inject('requestAnimationFrame',fn=>frames.push(fn));
+  inject('setTimeout',fn=>{timers.set(++id,fn);return id;});
+  inject('clearTimeout',key=>timers.delete(key));
+  inject('window',{get scrollY(){return y;},scrollTo({top}){
+    offsets.push(top-y);y=top;listeners.scroll?.();
+  }});
   const part=()=>({attrs:{},handlers:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,v){this.handlers[k]=v;}});
   const rows=['strategy','design','development'].map((service,i)=>{
     const button=part(),note=part();
-    note.getBoundingClientRect=()=>{
-      measurements++;
-      return {top:phoneRows[i].top+74-y,bottom:phoneRows[i].bottom-16-y};
+    const isOpen=row=>row.button.attrs['aria-expanded']==='true';
+    const getBoundingClientRect=()=>{
+      const top=650+i*132-y+rows.slice(0,i).filter(isOpen).length*700;
+      return {top,bottom:top+132+(isOpen(rows[i])?700:0)};
     };
-    return {button,note,dataset:{service},querySelector:s=>s==='button'?button:s==='.service-note'?note:null,getBoundingClientRect(){
-      measurements++;
-      return {top:phoneRows[i].top-y,bottom:phoneRows[i].bottom-y};
-    }};
+    button.getBoundingClientRect=()=>{const {top}=getBoundingClientRect();return {top,bottom:top+44};};
+    return {dataset:{service},button,note,getBoundingClientRect,querySelector:s=>s==='button'?button:s==='.service-note'?note:null};
   });
   const section={...part(),dataset:{},querySelectorAll:()=>rows};
-  const paint=()=>{while(queue.length)queue.shift()();};
+  const paint=()=>{while(frames.length)frames.shift()();};
+  const settle=()=>{for(const [id,fn] of [...timers]){if(timers.delete(id))fn();}paint();};
+  const scroll=(n,quiet=true)=>{y=n;listeners.scroll?.();if(quiet)settle();};
   try{
-    mountServices(section,{reduced,onLayoutChange:()=>reflows++});
+    mountServices(section,{reduced,onLayoutChange:()=>refreshes++});
     paint();
-    check({section,rows,scroll:n=>{y=n;handlers.scroll?.();paint();},tap:i=>{rows[i].button.handlers.click();paint();},
-      getReflows:()=>reflows,getMeasurements:()=>measurements});
+    check({section,rows,scroll,settle,offsets,y:()=>y,timerCount:()=>timers.size,getRefreshes:()=>refreshes,
+      touch:()=>listeners.touchstart?.(), release:()=>listeners.touchend?.({touches:[]}),
+      tap:i=>{rows[i].button.handlers.click();paint();}});
   }finally{
     for(const [name,descriptor] of originals){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else delete globalThis[name];}
   }
 }
-
-test('phone scroll highlights one service without hiding adjacent details on screen',()=>{
-  phoneHarness({},({section,rows,scroll,getReflows,getMeasurements})=>{
-    assert.equal(section.dataset.phoneFlow,'true');
+test('phone accordion waits for the swipe and momentum, then collapses the old panel around the incoming heading',()=>{
+  phoneHarness({},({section,rows,scroll,touch,release,settle,offsets,y,timerCount,getRefreshes})=>{
     scroll(210);assert.equal(section.dataset.active,'strategy');
-    scroll(1002);assert.equal(section.dataset.active,'design');
-    assert.deepEqual(rows.map(row=>row.note.attrs['aria-hidden']),['false','false',undefined]);
-    assert.deepEqual(rows.map(row=>row.dataset.current),['false','true','false']);
-    scroll(1834);assert.equal(section.dataset.active,'development');
-    scroll(1777);assert.equal(section.dataset.active,'design');
-    assert.deepEqual(rows.map(row=>row.note.attrs['aria-hidden']),['true','false','false']);
-    assert.deepEqual(rows.map(row=>row.dataset.current),['false','true','false']);
-    scroll(945);assert.equal(section.dataset.active,'strategy');
-    assert.equal(getReflows(),0);
-    assert.equal(getMeasurements(),6);
+    touch();scroll(1002,false);settle();
+    assert.equal(section.dataset.active,'strategy');
+    assert.equal(timerCount(),0);
+    release();scroll(1020,false);
+    assert.equal(section.dataset.active,'strategy');
+    assert.equal(timerCount(),1);
+    settle();
+    assert.equal(section.dataset.active,'design');
+    assert.deepEqual(rows.map(row=>row.button.attrs['aria-expanded']),['false','true','false']);
+    assert.equal(rows[0].getBoundingClientRect().bottom-rows[0].getBoundingClientRect().top,132);
+    assert.equal(rows[1].button.getBoundingClientRect().top,462);
+    assert.deepEqual(offsets,[-700]);
+    assert.equal(y(),320);
+    settle();
+    assert.equal(section.dataset.active,'design');
+    assert.equal(getRefreshes(),2);
   });
 });
 
-test('manual toggle holds until leaving the zone; reduced motion remains tap-only',()=>{
-  phoneHarness({},({section,scroll,tap})=>{
-    scroll(210);tap(0);assert.equal(section.dataset.active,'none');
-    scroll(450);assert.equal(section.dataset.active,'none');
-    scroll(1002);assert.equal(section.dataset.active,'design');
+test('reversing scroll reopens the prior service once without reversing the correction',()=>{
+  phoneHarness({},({section,rows,scroll,settle,offsets})=>{
+    scroll(210);scroll(1002);scroll(1134);
+    assert.equal(section.dataset.active,'development');
+    scroll(431);assert.equal(section.dataset.active,'development');
+    scroll(416);assert.equal(section.dataset.active,'design');
+    assert.equal(rows[1].button.getBoundingClientRect().top,366);
+    scroll(298);assert.equal(section.dataset.active,'strategy');
+    settle();assert.equal(section.dataset.active,'strategy');
+    assert.deepEqual(offsets,[-700,-700]);
   });
-  phoneHarness({reduced:true},({section,scroll,tap})=>{
-    assert.equal(section.dataset.phoneFlow,'false');
+});
+
+test('returning from the footer reopens the last service; a fast swipe can pass the whole section',()=>{
+  phoneHarness({},({section,scroll})=>{
+    scroll(2400);assert.equal(section.dataset.active,undefined);
+    scroll(530);assert.equal(section.dataset.active,'development');
+  });
+  const headings=[{top:-1100,bottom:-1056},{top:-850,bottom:-806},{top:-650,bottom:-606}];
+  assert.equal(phoneNextService(headings,0,800,1),-1);
+});
+
+test('reduced motion is tap-only and still enforces one genuinely collapsed panel',()=>{
+  phoneHarness({reduced:true},({section,rows,tap,scroll})=>{
     scroll(210);assert.equal(section.dataset.active,undefined);
-    tap(1);scroll(2100);assert.equal(section.dataset.active,'design');
+    tap(0);tap(1);assert.equal(section.dataset.active,'design');
+    assert.deepEqual(rows.map(row=>row.note.attrs['aria-hidden']),['true','false','true']);
   });
-});
-
-test('returning from the footer reveals the last bullets before the focus accent switches',()=>{
-  phoneHarness({},({section,rows,scroll})=>{
-    scroll(3300);assert.equal(section.dataset.active,'none');
-    scroll(3070);assert.equal(section.dataset.active,'none');
-    assert.equal(rows[2].note.attrs['aria-hidden'],'false');
-    scroll(2650);assert.equal(section.dataset.active,'development');
-  });
-  assert.equal(phoneNoteVisible({top:900,bottom:1200},100,800),true);
-  assert.equal(phoneNoteVisible({top:900,bottom:1200},1212,800),false);
 });

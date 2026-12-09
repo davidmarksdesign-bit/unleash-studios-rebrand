@@ -1,23 +1,28 @@
-// Desktop and mobile use stable scroll zones; phone disclosures animate their
-// contents, not the height of the document under a live touch gesture.
+// Desktop keeps its continuous scroll zones. Phone accordion swaps wait
+// until the gesture settles so viewport anchoring cannot fight momentum.
+export const PHONE_SETTLE_MS=110;
+const PHONE_SCROLL_DEADBAND=12;
+
 export function serviceInFocus(rows,y) {
   return rows.findIndex(({top,bottom})=>y>=top&&y<bottom);
 }
 
-export function phoneServiceZone(rows,current,height) {
-  const first=rows[0],last=rows.at(-1);
-  if(!first)return -1;
-  const entry=height*.55,line=height*.60,reverse=height*.67;
-  const lower=current===0?entry:line;
-  if(current>=0&&rows[current].top>lower&&rows[current].top<=reverse)return current;
-  if(first.top>entry||last.bottom<=line)return -1;
-  return Math.max(0,rows.findLastIndex(({top})=>top<=line));
-}
-
-// Keep the visible tail and leading edge readable at a boundary. Only the
-// accent changes at the focus line; content exits at the viewport edge.
-export function phoneNoteVisible({top,bottom},y,height) {
-  return top<y+height+12&&bottom>y-12;
+export function phoneNextService(heads,active,height,direction,held=-1) {
+  const forward=i=>height*(i===0?.55:.60);
+  if(direction>0){
+    if(active<0)return heads.findIndex(({top,bottom},i)=>i!==held&&top<=forward(i)&&bottom>0);
+    const i=active+1,next=heads[i];
+    return next&&i!==held&&next.top<=forward(i)&&next.top>-height*.24?i:-1;
+  }
+  const line=height*.42;
+  if(active>=0){
+    const i=active-1,previous=heads[i];
+    return previous&&i!==held&&previous.top>=line&&previous.top<height*.88?i:-1;
+  }
+  for(let i=heads.length-1;i>=0;i--){
+    if(i!==held&&heads[i].top>=line&&heads[i].top<height*.88)return i;
+  }
+  return -1;
 }
 
 export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{}}={}) {
@@ -27,13 +32,9 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   const buttons=rows.map(row=>row.querySelector('button'));
   const notes=rows.map(row=>row.querySelector('.service-note'));
   const media=rows.map(row=>row.querySelector('.service-media'));
-  let active=-1,zone=-1,paint=0,override=false;
-  let phoneBounds=null,phoneNotes=null,viewportHeight=0;
-  const shown=rows.map(()=>false);
-  let phoneOverride=null;
-  const automaticPhone=()=>mobile.matches&&!reduced;
-  const setMode=()=>{
-    section.dataset.phoneFlow=String(automaticPhone());
+  let active=-1,zone=-1,paint=0,override=false,held=-1;
+  let timer=0,touching=false,settledY=window.scrollY;
+  const placeMedia=()=>{
     rows.forEach((row,i)=>{
       if(!media[i])return;
       if(mobile.matches){
@@ -42,106 +43,117 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       }else row.append(media[i]);
     });
   };
-  setMode();
-  const setDisclosure=(i,open)=>{
-    if(shown[i]===open)return;
-    shown[i]=open;
-    buttons[i].setAttribute('aria-expanded',String(open));
-    notes[i].setAttribute('aria-hidden',String(!open));
-  };
+  placeMedia();
   const setActive=index=>{
     if(index===active)return;
     active=index;
     section.dataset.active=rows[index]?.dataset.service??'none';
-    buttons.forEach((_,i)=>setDisclosure(i,i===index));
+    buttons.forEach((button,i)=>{
+      button.setAttribute('aria-expanded',String(i===index));
+      notes[i].setAttribute('aria-hidden',String(i!==index));
+    });
   };
-  const readZone=()=>{
-    if(!mobile.matches)return serviceInFocus(rows.map(row=>row.getBoundingClientRect()),innerHeight*.57);
-    const y=window.scrollY,height=innerHeight;
-    if(!phoneBounds||viewportHeight!==height){
-      viewportHeight=height;
-      const pageBounds=element=>{
-        const {top,bottom}=element.getBoundingClientRect();
-        return {top:top+y,bottom:bottom+y};
-      };
-      phoneBounds=rows.map(pageBounds);
-      phoneNotes=notes.map(pageBounds);
+  const phoneSwap=(index,measure,screenTop)=>{
+    clearTimeout(timer);timer=0;
+    setActive(index);
+    if(measure){
+      const correction=measure()-screenTop;
+      if(Math.abs(correction)>1)window.scrollTo({top:window.scrollY+correction,behavior:'instant'});
     }
-    return phoneServiceZone(phoneBounds.map(({top,bottom})=>({top:top-y,bottom:bottom-y})),zone,height);
+    // A scroll event from the anchor correction must not reverse the swap.
+    settledY=window.scrollY;
+    requestAnimationFrame(onLayoutChange);
   };
-  const paintPhone=()=>{
-    const {scrollY:y}=window,height=innerHeight;
-    const current=phoneOverride?.open?phoneOverride.index
-      :phoneOverride?.index===zone?-1:zone;
-    active=current;
-    const slug=rows[current]?.dataset.service??'none';
-    if(section.dataset.active!==slug)section.dataset.active=slug;
-    rows.forEach((row,i)=>{
-      const focused=i===current;
-      const flag=String(focused);
-      if(row.dataset.current!==flag)row.dataset.current=flag;
-      const open=phoneOverride?.index===i?phoneOverride.open
-        :i===zone||phoneNoteVisible(phoneNotes[i],y,height);
-      setDisclosure(i,open);
-    });
-  };
-  const sync=()=>{
-    paint=0;
-    if(reduced||(motion?.paused&&!automaticPhone()))return;
-    const next=readZone();
-    if(next!==zone){zone=next;override=false;phoneOverride=null;}
-    if(automaticPhone()){paintPhone();return;}
-    if(!override)setActive(zone);
-  };
-  const queue=()=>{if(!paint)paint=requestAnimationFrame(sync);};
-  const invalidate=()=>{phoneBounds=null;queue();};
-  buttons.forEach((button,i)=>{
-    button.addEventListener('click',()=>{
-      if(!reduced)zone=readZone();
-      if(automaticPhone()){
-        phoneOverride={index:i,open:!shown[i]};
-        paintPhone();
-        return;
-      }
-      override=true;
-      setActive(active===i?-1:i);
-      if(mobile.matches&&reduced)requestAnimationFrame(onLayoutChange);
-    });
-  });
-  section.addEventListener('keydown',event=>{
-    if(event.key!=='Escape')return;
-    if(automaticPhone()){
-      const focused=buttons.indexOf(event.target);
-      const index=focused>=0?focused:active;
-      if(index<0||!shown[index])return;
-      phoneOverride={index,open:false};
-      paintPhone();
+  const settlePhone=(initial=false)=>{
+    timer=0;
+    if(!mobile.matches||reduced||touching||motion?.paused)return;
+    const delta=window.scrollY-settledY;
+    if(!initial&&Math.abs(delta)<PHONE_SCROLL_DEADBAND)return;
+    settledY=window.scrollY;
+    if(held>=0){
+      const rect=rows[held].getBoundingClientRect();
+      if(rect.bottom<=0||rect.top>=innerHeight)held=-1;
+    }
+    const direction=initial?1:Math.sign(delta);
+    const heads=buttons.map(button=>button.getBoundingClientRect());
+    const next=phoneNextService(heads,active,innerHeight,direction,held);
+    if(next>=0){
+      const heading=buttons[next],top=heads[next].top;
+      const anchor=top<62?innerHeight*(next===0?.55:.60):top;
+      phoneSwap(next,()=>heading.getBoundingClientRect().top,anchor);
       return;
     }
     if(active<0)return;
-    override=true;setActive(-1);
-    if(mobile.matches&&reduced)requestAnimationFrame(onLayoutChange);
+    const row=rows[active],bounds=row.getBoundingClientRect();
+    if(bounds.bottom<=0){
+      phoneSwap(-1,()=>row.getBoundingClientRect().bottom,bounds.bottom);
+    }else if(bounds.top>=innerHeight)phoneSwap(-1);
+  };
+  const sync=()=>{
+    paint=0;
+    if(mobile.matches||reduced||motion?.paused)return;
+    const next=serviceInFocus(rows.map(row=>row.getBoundingClientRect()),innerHeight*.57);
+    if(next!==zone){zone=next;override=false;}
+    if(!override)setActive(zone);
+  };
+  const queue=()=>{if(!paint)paint=requestAnimationFrame(sync);};
+  const waitForQuiet=()=>{
+    clearTimeout(timer);timer=0;
+    if(!touching&&!reduced&&!motion?.paused)timer=setTimeout(settlePhone,PHONE_SETTLE_MS);
+  };
+  const scroll=()=>{if(mobile.matches)waitForQuiet();else queue();};
+  buttons.forEach((button,i)=>{
+    button.addEventListener('click',()=>{
+      if(mobile.matches){
+        held=i;
+        const measure=()=>button.getBoundingClientRect().top;
+        phoneSwap(active===i?-1:i,measure,measure());
+        return;
+      }
+      if(!reduced)zone=serviceInFocus(rows.map(row=>row.getBoundingClientRect()),innerHeight*.57);
+      override=true;
+      setActive(active===i?-1:i);
+    });
   });
+  section.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||active<0)return;
+    if(mobile.matches){
+      held=active;
+      const button=buttons[active],measure=()=>button.getBoundingClientRect().top;
+      phoneSwap(-1,measure,measure());
+    }else{override=true;setActive(-1);}
+  });
+  const reset=()=>{
+    clearTimeout(timer);timer=0;zone=-1;held=-1;override=false;touching=false;
+    settledY=window.scrollY;
+    if(!reduced){
+      if(mobile.matches)requestAnimationFrame(()=>settlePhone(true));
+      else queue();
+    }
+  };
   mobile.addEventListener('change',()=>{
-    zone=-1;override=false;phoneOverride=null;active=-1;
-    rows.forEach((row,i)=>{delete row.dataset.current;setDisclosure(i,false);});
-    section.dataset.active='none';
-    setMode();invalidate();
+    setActive(-1);placeMedia();reset();
     requestAnimationFrame(onLayoutChange);
   });
   if(!reduced){
-    addEventListener('scroll',queue,{passive:true});
-    addEventListener('resize',invalidate);
-    if(typeof ResizeObserver!=='undefined'){
-      const layout=new ResizeObserver(()=>{if(mobile.matches)invalidate();});
-      layout.observe(section);
-    }
+    addEventListener('scroll',scroll,{passive:true});
+    addEventListener('resize',()=>{if(!mobile.matches)queue();});
+    addEventListener('touchstart',()=>{
+      if(!mobile.matches)return;
+      touching=true;clearTimeout(timer);timer=0;
+    },{passive:true});
+    const release=event=>{
+      if(!mobile.matches||event.touches.length)return;
+      touching=false;waitForQuiet();
+    };
+    addEventListener('touchend',release,{passive:true});
+    addEventListener('touchcancel',release,{passive:true});
     section.dataset.phoneStill=String(!!motion?.paused);
     motion?.subscribe(paused=>{
       section.dataset.phoneStill=String(paused);
-      if(!paused){override=false;phoneOverride=null;invalidate();}
-      else if(automaticPhone())queue();
+      if(!paused)reset();
+      else{clearTimeout(timer);timer=0;}
     });
-    queue();
+    reset();
   }
 }

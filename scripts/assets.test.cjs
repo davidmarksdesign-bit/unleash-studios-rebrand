@@ -47,3 +47,18 @@ test('portable geometry keeps its detail within the model download budget', () =
     assert.equal(triangles,triangleCount,file);
   }
 });
+
+test('brand metadata uses static, absolute share URLs and the Passage favicon', () => {
+  const head = read('index.html').split('</head>')[0];
+  assert.match(head, /<title>Unleash Studios<\/title>/);
+  assert.doesNotMatch(head, /iMac Hero Prototype/);
+  assert.match(head, /property="og:title" content="Unleash Studios"/);
+  assert.match(head, /property="og:url" content="https:\/\/unleashstudios.dev\/"/);
+  const [,card] = head.match(/property="og:image" content="https:\/\/unleashstudios.dev\/(assets\/[^"]+)"/);
+  assert.equal(readFileSync(resolve(root, card)).toString('ascii', 8, 12), 'WEBP');
+  for(const file of ['favicon.ico','favicon.svg','apple-touch-icon.png']){
+    assert.ok(head.includes(`href="${file}"`));
+    assert.ok(existsSync(resolve(root, file)));
+  }
+  assert.match(read('favicon.svg'),/Passage mark/);
+});

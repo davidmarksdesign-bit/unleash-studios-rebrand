@@ -374,3 +374,14 @@ test('a flick that passes Development by a small amount still lands on its intro
     assert.equal(rows[1].button.attrs['aria-expanded'],'false');
   });
 });
+
+test('larger Services type is opt-in and only changes the phone styles',()=>{
+  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+  const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
+  assert.ok(html.includes("reviewOptions.has('preview')&&reviewOptions.get('serviceType')==='large'"));
+  const variant=css.split('/* Preview-only comparison.')[1];
+  assert.ok(variant.includes('@media(max-width:650px)'));
+  assert.ok(variant.includes('.service-individual-list{font-size:16px;line-height:1.5}'));
+  assert.ok(variant.includes('.service-sprint{font-size:12px}'));
+  assert.doesNotMatch(variant,/height:0|padding:|scroll|animation:|margin:/);
+});

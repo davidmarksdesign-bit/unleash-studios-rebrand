@@ -149,8 +149,33 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 /* Keep the extra space in each reveal's scroll zone instead of adding a dead gap. */
 .service-line:not(:last-child){min-height:calc(var(--service-row-min) + 3rem);padding-bottom:calc(var(--service-row-bottom) + 3rem)}
 .service-line h3{margin:0;line-height:1}
-.service-line button{appearance:none;background:none;border:0;padding:0 0 3px;color:var(--charcoal);font:600 clamp(26px,3.8vw,53px)/1 "Instrument Sans",sans-serif;letter-spacing:-.065em;display:inline-flex;align-items:center;gap:.24em;cursor:pointer;pointer-events:auto;text-align:left;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--clay),transparent 68%);text-underline-offset:.13em;text-decoration-thickness:1px;transition:color .22s}
-.service-line button[aria-expanded="true"],.service-line button:hover{color:var(--clay)}
+.service-line button{appearance:none;background:none;border:0;padding:0 0 3px;color:var(--charcoal);font:600 clamp(26px,3.8vw,53px)/1 "Instrument Sans",sans-serif;letter-spacing:-.065em;display:inline-flex;align-items:center;gap:.24em;cursor:pointer;pointer-events:auto;text-align:left}
+.service-label{display:inline-block;padding-bottom:.11em}
+.service-line button:is([aria-expanded="true"],:focus-visible) .service-label{color:var(--clay);text-decoration:underline;text-underline-offset:.12em}
+@media(hover:hover){
+  .service-line button:hover .service-label{color:var(--clay);text-decoration:underline;text-underline-offset:.12em}
+}
+/* Match the nav's synchronized sweep. The plus stays outside both gradients. */
+@supports (background-clip:text) or (-webkit-background-clip:text){
+  .service-line button .service-label{
+    background-image:linear-gradient(90deg,var(--clay) 50%,var(--ink) 50%),linear-gradient(90deg,var(--clay) 50%,transparent 50%);
+    background-size:200% 100%,200% clamp(1px,.085em,2px);
+    background-position:100% 0,100% 100%;
+    background-repeat:no-repeat;
+    -webkit-background-clip:text,padding-box;background-clip:text,padding-box;
+    -webkit-text-fill-color:transparent;text-decoration:none;
+  }
+  .service-line button:is([aria-expanded="true"],:focus-visible) .service-label{background-position:0 0,0 100%;text-decoration:none}
+  @media(hover:hover){
+    .service-line button:hover .service-label{background-position:0 0,0 100%;text-decoration:none}
+  }
+  @media(prefers-reduced-motion:no-preference){
+    .service-label{transition:background-position .32s cubic-bezier(.25,.65,.35,1)}
+  }
+  @media(forced-colors:active){
+    .service-line button .service-label{background:none;-webkit-text-fill-color:currentColor;text-decoration:underline}
+  }
+}
 .service-line button:focus-visible{outline:2px solid var(--clay);outline-offset:5px}
 .service-mark{width:.28em;height:.28em;align-self:flex-start;margin-block-start:.2em;position:relative;flex:none;color:var(--clay)}
 .service-mark::before,.service-mark::after{content:"";position:absolute;inset:50% 0 auto;height:1px;background:currentColor}

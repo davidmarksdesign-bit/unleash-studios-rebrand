@@ -76,3 +76,12 @@ test('each photo is anchored in its own service row without adding scroll height
   }
   assert.match(css,/\.service-media\{[^}]*height:0;grid-column:2;grid-row:1;align-self:center/);
 });
+
+test('all service headings use the nav’s synchronized Clay sweep',()=>{
+  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+  const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
+  assert.deepEqual([...html.matchAll(/<span class="service-label">([^<]+)<\/span>/g)].map(([,s])=>s),['Strategy','Design','Development']);
+  assert.match(css,/\.service-line button \.service-label\{[\s\S]*?background-position:100% 0,100% 100%/);
+  assert.match(css,/button:hover \.service-label\{background-position:0 0,0 100%/);
+  assert.match(css,/\.service-label\{transition:background-position \.32s cubic-bezier\(\.25,\.65,\.35,1\)/);
+});

@@ -76,7 +76,16 @@ test('the web iMac includes the reference hardware and embedded speaker details'
   for (const name of ['Fold-down front support', 'Front clear rounded foot', 'Rear clear rounded foot', 'Inset Apple badge body face', 'Inset Apple badge leaf face', 'CRT Live Surface']) {
     assert.ok(schema.nodes.some(n => n.name?.startsWith(name)), name);
   }
-  assert.equal(schema.images.filter(i => i.mimeType === 'image/jpeg' && i.bufferView != null).length, 2);
+  assert.equal(schema.images.filter(i => i.name?.startsWith('Baked ') && i.mimeType === 'image/jpeg' && i.bufferView != null).length, 2);
+  const grilles = schema.materials.filter(m => m.name?.startsWith('Bondi grille'));
+  assert.equal(grilles.length, 2);
+  for (const grille of grilles) {
+    const transmission = grille.extensions.KHR_materials_transmission;
+    assert.equal(transmission.transmissionFactor, .47);
+    const mask = schema.images[schema.textures[transmission.transmissionTexture.index].source];
+    assert.ok(mask.name.startsWith('Bondi plastic transmission') && mask.bufferView != null);
+    assert.ok(grille.extensions.KHR_materials_volume.thicknessFactor > 0);
+  }
 });
 
 // Decode the deployed GLB, not the Blender source. A bad index slice can

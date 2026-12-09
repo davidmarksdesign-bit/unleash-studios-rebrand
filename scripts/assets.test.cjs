@@ -199,3 +199,36 @@ test('poster fits the neutral WebGL silhouette before the GLB is ready', () => {
     assert.match(line,/as="fetch" crossorigin="anonymous" media="\(prefers-reduced-motion: no-preference\)"/);
   }
 });
+
+
+test('iMac startup draws before exposing the canvas and skips the hold below the hero', () => {
+  const {runInNewContext}=require('node:vm');
+  const source=read('../src/app.js');
+  const block=source.slice(source.lastIndexOf('  // The first draw compiles'));
+  assert.match(source,/resize\(\);[\s\S]*?render\(0,0,true\);/);
+  for(const [scrollY,lost] of [[0,false],[240,false],[0,true]]){
+    const events=[], c={
+      context:{isContextLost:()=>lost},scrollY,handoffDuration:140,handoffUntil:0,
+      requestAnimationFrame:fn=>{events.push(fn);return events.length;},frame(){},
+      render:(...args)=>events.push(args),
+      model:{style:{setProperty:(k,v)=>events.push([k,v])},dataset:new Proxy({},{
+        set:(target,k,v)=>{events.push([k,v]);return Reflect.set(target,k,v);}
+      })}
+    };
+    runInNewContext(block.slice(0,block.lastIndexOf('}')),c);
+    assert.equal(events.length,1,'the poster stays put before the next browser frame');
+    events.shift()(100);
+    if(lost){assert.deepEqual(events,[]);continue;}
+    assert.deepEqual(events[0],[0,0,scrollY===0]);
+    assert.deepEqual(events[1],['--poster-fade',scrollY===0?'140ms':'0ms']);
+    assert.deepEqual(events[2],['ready','true']);
+    assert.equal(c.handoffUntil,scrollY===0?240:0);
+  }
+});
+
+test('startup fades just the still so the backdrop cannot flash through both layers',()=>{
+  const css=read('site.css').split('/* Reveal the fully drawn canvas')[1];
+  assert.match(css,/\.model #poster\{z-index:1\}/);
+  assert.match(css,/transition:opacity var\(--poster-fade,0ms\) linear/);
+  assert.doesNotMatch(css,/canvas\{transition/);
+});

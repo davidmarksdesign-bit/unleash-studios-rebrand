@@ -261,13 +261,10 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   }
 }
 @media(max-width:650px){
-  .service-fold-balance{height:0;pointer-events:none;overflow:hidden}
-  .service-note[data-phone-fold]{
-    grid-template-rows:1fr;overflow:hidden;visibility:visible;
-    opacity:1;transform:none;transition:none
-  }
-  .service-note[data-phone-fold="closing"] .service-media{display:block}
-  .service-note[data-phone-fold="closing"] .service-media figure{
+  .service-fold-exit{position:absolute;z-index:2;pointer-events:none;overflow:hidden;background:var(--chalk)}
+  .service-fold-exit .service-fold-exit-copy{position:absolute;left:0;width:100%;margin:0}
+  .service-fold-exit .service-media{display:block}
+  .service-fold-exit .service-media figure{
     opacity:1;visibility:visible;transform:none;clip-path:none;transition:none
   }
 }
@@ -282,11 +279,11 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 }
 @media(prefers-reduced-motion:reduce){.services *,.services *::after{transition:none!important}}
 
-/* Preview-only comparison. Keep the existing fold and collapsed spacing. */
+/* Larger type for the phone reading layout; desktop retains its own scale. */
 @media(max-width:650px){
-  html[data-services-type="large"] .service-outcome,
-  html[data-services-type="large"] .service-note :is(.service-description,.service-deliverable,.service-individual),
-  html[data-services-type="large"] .service-individual-list{font-size:16px;line-height:1.5}
-  html[data-services-type="large"] .service-note .service-includes{font-size:14px}
-  html[data-services-type="large"] .service-note .service-sprint{font-size:12px}
+  .service-outcome,
+  .service-note :is(.service-description,.service-deliverable,.service-individual),
+  .service-individual-list{font-size:16px;line-height:1.5}
+  .service-note .service-includes{font-size:14px}
+  .service-note .service-sprint{font-size:12px}
 }

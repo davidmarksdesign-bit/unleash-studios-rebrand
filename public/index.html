@@ -20,10 +20,6 @@
 <link rel="preload" href="assets/imac.glb" as="fetch" crossorigin="anonymous" media="(prefers-reduced-motion: no-preference)" data-startup-preload>
 <link rel="preload" href="assets/logo.glb" as="fetch" crossorigin="anonymous" media="(prefers-reduced-motion: no-preference)" data-startup-preload>
 <script>
-  const reviewOptions=new URLSearchParams(location.search);
-  if(reviewOptions.has('preview')&&reviewOptions.get('serviceType')==='large'){
-    document.documentElement.dataset.servicesType='large';
-  }
   // Opt in before the browser restores scroll on a review reload.
   if(new URLSearchParams(location.search).has('preview')&&!location.hash){
     history.scrollRestoration='manual';

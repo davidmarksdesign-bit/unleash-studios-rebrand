@@ -224,10 +224,11 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
     display:flex;flex-direction:column;min-height:0;padding:11px 0 17px;
     margin:0 0 10px;border-top:1px solid var(--line);background:var(--chalk);
   }
+  .service-line:not(:last-child):has(button[aria-expanded="false"]){margin-bottom:calc(10px + 1rem)}
   .service-line:last-child{margin-bottom:0;border-bottom:1px solid var(--line)}
   .service-copy{display:contents}
   .service-note,.service-note[aria-hidden="false"]{
-    display:grid;width:100%;max-width:none;margin:0;grid-template-rows:0fr;
+    display:grid;width:100%;max-width:none;margin:0;grid-template-rows:0fr;overflow:hidden;
     opacity:1;transform:none;transition:none
   }
   .service-note[aria-hidden="false"]{grid-template-rows:1fr}
@@ -260,13 +261,12 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   }
 }
 @media(max-width:650px){
-  .service-fold-balance{height:0;pointer-events:none;overflow:hidden}
-  .service-note[data-phone-fold]{
-    grid-template-rows:1fr;overflow:hidden;visibility:visible;
-    opacity:1;transform:none;transition:none
-  }
-  .service-note[data-phone-fold="closing"] .service-media{display:block}
-  .service-note[data-phone-fold="closing"] .service-media figure{
+  .service-fold-exit{position:absolute;z-index:2;pointer-events:none;overflow:hidden}
+  .service-fold-shutter{position:relative;width:100%;height:100%;overflow:hidden;background:var(--chalk)}
+  .service-fold-reveal{min-height:0;overflow:hidden}
+  .service-fold-exit .service-fold-exit-copy{position:absolute;left:0;width:100%;margin:0}
+  .service-fold-exit .service-media{display:block}
+  .service-fold-exit .service-media figure{
     opacity:1;visibility:visible;transform:none;clip-path:none;transition:none
   }
 }
@@ -280,3 +280,71 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   to{opacity:1;transform:none}
 }
 @media(prefers-reduced-motion:reduce){.services *,.services *::after{transition:none!important}}
+
+/* Larger type for the phone reading layout; desktop retains its own scale. */
+@media(max-width:650px){
+  .service-outcome,
+  .service-note :is(.service-description,.service-deliverable,.service-individual),
+  .service-individual-list{font-size:16px;line-height:1.5}
+  .service-note .service-includes{font-size:14px}
+  .service-note .service-sprint{font-size:12px}
+}
+
+/* Desktop keeps the image column. The anchored handoff eases clipped
+   artwork, not the row height, so triggers never read an animating row. */
+@media(min-width:651px){
+  .service-line,.service-line:not(:last-child){min-height:0}
+  .service-note,.service-note[aria-hidden="false"]{
+    display:grid;grid-template-rows:0fr;margin-top:0;overflow:hidden;
+    opacity:1;transform:none;transition:none;
+  }
+  .service-note[aria-hidden="false"]{grid-template-rows:1fr}
+  .service-note-body{display:block;min-height:0;overflow:hidden}
+  .service-note-body::before{content:"";display:block;height:14px}
+}
+@media(min-width:651px) and (prefers-reduced-motion:no-preference){
+  html:has(.services[data-desktop-folding="true"]){overflow-anchor:none}
+  .service-fold-exit{position:absolute;z-index:2;pointer-events:none;overflow:hidden}
+  .service-fold-shutter{position:relative;width:100%;height:100%;overflow:hidden;background:var(--chalk)}
+  .service-fold-reveal{min-height:0;overflow:hidden}
+  .service-fold-exit .service-fold-exit-copy{position:absolute;left:0;width:100%;margin:0}
+}
+
+/* Desktop Services typography and open-only breathing room. */
+@media(min-width:651px){
+  .services-head h2{font-size:clamp(2rem,2.7vw,2.25rem)}
+  .services-head p{font-size:1rem}
+  .services-index,.service-media figcaption{font-size:.75rem}
+  .service-line button{font-size:clamp(1.9rem,4vw,3.75rem)}
+  .service-outcome,.service-note .service-deliverable{font-size:1.125rem;line-height:1.45}
+  .service-note .service-description{font-size:1.0625rem;line-height:1.55}
+  .service-package{font-size:clamp(1.625rem,2.05vw,1.75rem)}
+  .service-note .service-includes{font-size:1rem}
+  .service-note .service-sprint,.service-note .service-includes span,.service-note .service-deliverable span{font-size:.75rem}
+  .service-note .service-individual{font-size:1rem;font-weight:650}
+  .service-individual-list{font-size:1rem;font-weight:400;line-height:1.6;gap:.25rem 1rem;margin-top:.625rem}
+  .service-note-body::after{content:"";display:block;height:clamp(1.5rem,4vh,2.5rem)}
+}
+@media(min-width:1024px){
+  .service-line button{font-size:clamp(3rem,4.3vw,3.75rem)}
+}
+
+/* Desktop copy can use the width of the column instead of the old 48ch box. */
+@media(min-width:651px){
+  .services-inner{
+    padding-inline:clamp(1.5rem,5vw,5.5rem);
+    --services-columns:minmax(0,1fr) minmax(0,1.12fr);
+    --services-gap:clamp(1.5rem,3vw,3rem);
+  }
+  .service-note,.service-outcome{width:100%;max-width:min(100%,34rem)}
+  .service-outcome,.service-note .service-description,.service-note .service-deliverable{
+    text-wrap:balance;
+  }
+  .service-individual-list{
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));
+    /* Keep the outside marker clear of the disclosure's clipping edge. */
+    padding-inline-start:1.5rem;
+    gap:.375rem 1.5rem;
+  }
+  .service-individual-list li{text-wrap:pretty}
+}

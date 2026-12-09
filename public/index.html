@@ -19,6 +19,19 @@
 <link rel="preload" href="assets/imac-poster-hardware.webp" as="image" fetchpriority="high" data-startup-preload>
 <link rel="preload" href="assets/imac.glb" as="fetch" crossorigin="anonymous" media="(prefers-reduced-motion: no-preference)" data-startup-preload>
 <link rel="preload" href="assets/logo.glb" as="fetch" crossorigin="anonymous" media="(prefers-reduced-motion: no-preference)" data-startup-preload>
+<script>
+  // Opt in before the browser restores scroll on a review reload.
+  if(new URLSearchParams(location.search).has('preview')&&!location.hash){
+    history.scrollRestoration='manual';
+    let interacted=false;
+    for(const type of ['wheel','touchstart','pointerdown','keydown']){
+      addEventListener(type,()=>{interacted=true},{once:true,passive:true});
+    }
+    addEventListener('pageshow',()=>requestAnimationFrame(()=>{
+      if(!interacted&&!location.hash&&scrollY!==0)window.scrollTo({top:0,behavior:'instant'});
+    }),{once:true});
+  }
+</script>
 <link rel="stylesheet" href="site.css"></head>
 <body><header class="mast">
   <nav class="nav-frame" aria-label="Main">

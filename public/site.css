@@ -147,7 +147,7 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 .services-list{min-width:0;grid-column:1;grid-row:2}
 .service-line{--service-row-min:clamp(212px,27svh,276px);--service-row-bottom:18px;position:relative;min-height:var(--service-row-min);padding:5px 0 var(--service-row-bottom)}
 /* Keep the extra space in each reveal's scroll zone instead of adding a dead gap. */
-.service-line:not(:last-child){min-height:calc(var(--service-row-min) + 2rem);padding-bottom:calc(var(--service-row-bottom) + 2rem)}
+.service-line:not(:last-child){min-height:calc(var(--service-row-min) + 3rem);padding-bottom:calc(var(--service-row-bottom) + 3rem)}
 .service-line h3{margin:0;line-height:1}
 .service-line button{appearance:none;background:none;border:0;padding:0 0 3px;color:var(--charcoal);font:600 clamp(26px,3.8vw,53px)/1 "Instrument Sans",sans-serif;letter-spacing:-.065em;display:inline-flex;align-items:center;gap:.24em;cursor:pointer;pointer-events:auto;text-align:left;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--clay),transparent 68%);text-underline-offset:.13em;text-decoration-thickness:1px;transition:color .22s}
 .service-line button[aria-expanded="true"],.service-line button:hover{color:var(--clay)}
@@ -166,6 +166,8 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 .service-includes span{font:600 .82em/1.35 ui-monospace,monospace;letter-spacing:.055em;text-transform:uppercase}
 .service-includes strong{font-weight:650}
 .service-note .service-description{margin-top:7px}
+.service-note .service-deliverable{margin-top:9px;color:var(--clay);font-weight:650;font-size:inherit;line-height:1.35}
+.service-deliverable span{display:block;margin-bottom:3px;font:600 .77em/1.3 ui-monospace,monospace;letter-spacing:.065em;text-transform:uppercase}
 .service-note .service-individual{margin-top:9px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--charcoal),transparent 78%);font-size:.87em;line-height:1.38}
 .service-individual strong{font-weight:650}
 @media(max-width:650px){

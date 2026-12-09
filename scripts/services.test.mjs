@@ -40,7 +40,18 @@ test('package scopes visibly stack from strategy through the full build',()=>{
   const strategyNote=html.split('id="service-strategy" aria-hidden="true">')[1].split('</div>')[0];
   assert.doesNotMatch(strategyNote,/service-includes/);
   const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
-  assert.match(css,/\.service-line:not\(:last-child\)\{min-height:calc\(var\(--service-row-min\) \+ 2rem\)/);
+  assert.match(css,/\.service-line:not\(:last-child\)\{min-height:calc\(var\(--service-row-min\) \+ 3rem\)/);
   assert.match(html,/<p class="service-package">Full Website Build<\/p>/);
   assert.match(html,/À la carte:<\/strong> Build from supplied designs/);
+});
+
+test('each service has a separate Clay deliverable at body size',()=>{
+  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+  const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
+  const claims=[...html.matchAll(/<p class="service-deliverable"><span>You get<\/span> ([^<]+)<\/p>/g)].map(([,s])=>s);
+  assert.equal(claims.length,3);
+  assert.match(claims[0],/prioritized plan.*whether to rebuild/);
+  assert.match(claims[1],/clickable Figma prototype/);
+  assert.match(claims[2],/live, tested website/);
+  assert.match(css,/\.service-note \.service-deliverable\{[^}]*color:var\(--clay\)[^}]*font-size:inherit/);
 });

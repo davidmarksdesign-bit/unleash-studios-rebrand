@@ -493,5 +493,6 @@ test('desktop copy can span 34rem and optional lists fit their actual column wid
   assert.match(layout,/max-width:min\(100%,34rem\)/);
   assert.match(layout,/grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,14rem\),1fr\)\)/);
   assert.match(layout,/text-wrap:balance/);
+  assert.match(layout,/padding-inline-start:1\.5rem/);
   assert.doesNotMatch(layout,/nowrap|font-size|@media\(max-width/);
 });

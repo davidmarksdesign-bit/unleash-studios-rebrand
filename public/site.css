@@ -343,6 +343,8 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   }
   .service-individual-list{
     grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));
+    /* Keep the outside marker clear of the disclosure's clipping edge. */
+    padding-inline-start:1.5rem;
     gap:.375rem 1.5rem;
   }
   .service-individual-list li{text-wrap:pretty}

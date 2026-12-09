@@ -20,3 +20,15 @@ test('all three disclosures have matching notes and media above the iMac',()=>{
   assert.match(css,/\.services\{position:relative;z-index:4/);
   assert.match(css,/\.model-track\{position:absolute;inset:0;z-index:2/);
 });
+
+test('each service offers a package and an individual-service list in its reveal',()=>{
+  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+  assert.match(html,/Book a package or choose individual services\./);
+  const offers=[...html.matchAll(/<div class="service-note" id="service-(\w+)" aria-hidden="true">([\s\S]*?)<\/div>/g)];
+  assert.deepEqual(offers.map(offer=>offer[1]),['strategy','design','development']);
+  for(const [,id,details] of offers){
+    assert.match(details,/<p class="service-package">[^<]+<\/p>/,id);
+    assert.match(details,/<p class="service-description">[^<]+<\/p>/,id);
+    assert.match(details,/<strong>À la carte:<\/strong> [^<]+ · [^<]+ · [^<]+<\/p>/,id);
+  }
+});

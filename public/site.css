@@ -157,6 +157,16 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 .service-outcome,.service-note{width:fit-content;margin:9px 0 0;max-width:100%;font-size:clamp(14px,1.35vw,17px);line-height:1.3;font-weight:550;color:var(--charcoal);background:color-mix(in srgb,var(--chalk),transparent 8%)}
 .service-note{margin-top:6px;font-size:14px;line-height:1.42;font-weight:400;max-width:38ch;opacity:0;transform:translateY(-5px);visibility:hidden;transition:opacity .23s,transform .29s,visibility 0s .29s}
 .service-note[aria-hidden="false"]{opacity:1;transform:none;visibility:visible;transition-delay:0s}
+.service-note{max-width:42ch;margin-top:11px}
+.service-note p{margin:0}
+.service-package{font-weight:650;color:var(--clay);letter-spacing:-.012em}
+.service-note .service-description{margin-top:3px}
+.service-note .service-individual{margin-top:7px;font-size:.88em;line-height:1.35}
+.service-individual strong{font-weight:650}
+@media(max-width:650px){
+  .service-note{margin-top:8px}
+  .service-note .service-individual{font-size:.94em;margin-top:6px}
+}
 /* Span the heading and list so the photo centers on the section, not just the rows.
    Offset half the caption height to center the image itself. */
 .service-media{position:relative;grid-column:2;grid-row:1/3;min-width:0;aspect-ratio:1.58;align-self:center;translate:0 12.5px}

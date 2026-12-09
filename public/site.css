@@ -157,15 +157,19 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 .service-outcome,.service-note{width:fit-content;margin:9px 0 0;max-width:100%;font-size:clamp(14px,1.35vw,17px);line-height:1.3;font-weight:550;color:var(--charcoal);background:color-mix(in srgb,var(--chalk),transparent 8%)}
 .service-note{margin-top:6px;font-size:14px;line-height:1.42;font-weight:400;max-width:38ch;opacity:0;transform:translateY(-5px);visibility:hidden;transition:opacity .23s,transform .29s,visibility 0s .29s}
 .service-note[aria-hidden="false"]{opacity:1;transform:none;visibility:visible;transition-delay:0s}
-.service-note{max-width:42ch;margin-top:11px}
+.service-note{max-width:43ch;margin-top:14px}
 .service-note p{margin:0}
-.service-package{font-weight:650;color:var(--clay);letter-spacing:-.012em}
-.service-note .service-description{margin-top:3px}
-.service-note .service-individual{margin-top:7px;font-size:.88em;line-height:1.35}
+.service-package{font-weight:650;font-size:clamp(16px,1.6vw,23px);line-height:1.12;letter-spacing:-.03em;color:var(--charcoal)}
+.service-note .service-includes{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 8px;margin-top:6px;font-size:.88em;line-height:1.35;color:var(--clay)}
+.service-includes span{font:600 .82em/1.35 ui-monospace,monospace;letter-spacing:.055em;text-transform:uppercase}
+.service-includes strong{font-weight:650}
+.service-note .service-description{margin-top:7px}
+.service-note .service-individual{margin-top:9px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--charcoal),transparent 78%);font-size:.87em;line-height:1.38}
 .service-individual strong{font-weight:650}
 @media(max-width:650px){
-  .service-note{margin-top:8px}
-  .service-note .service-individual{font-size:.94em;margin-top:6px}
+  .service-note{margin-top:10px}
+  .service-note .service-includes{margin-top:4px}
+  .service-note .service-individual{font-size:.94em;margin-top:7px;padding-top:6px}
 }
 /* Span the heading and list so the photo centers on the section, not just the rows.
    Offset half the caption height to center the image itself. */

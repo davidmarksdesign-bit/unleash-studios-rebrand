@@ -299,3 +299,24 @@ test('momentum during Development’s fold restores the heading and intro before
     assert.equal(section.dataset.phoneFolding,undefined);
   });
 });
+
+test('Development also recovers momentum after the animation ends but before the swipe settles',()=>{
+  phoneHarness({animated:true},({section,rows,scroll,touch,release,settle,frame})=>{
+    scroll(210);frame(PHONE_OPEN_MS);settle();
+    scroll(1082);frame(PHONE_OPEN_MS);settle();
+    touch();scroll(1214,false);frame(PHONE_OPEN_MS);
+    release();scroll(1610,false);settle();
+    assert.equal(section.dataset.active,'development');
+    assert.equal(rows[2].button.getBoundingClientRect().top,272);
+  });
+});
+
+test('after passing the entire Development panel, settling does not pull the page back to its intro',()=>{
+  phoneHarness({animated:true},({section,scroll,touch,release,settle,frame})=>{
+    scroll(210);frame(PHONE_OPEN_MS);settle();
+    scroll(1082);frame(PHONE_OPEN_MS);settle();
+    touch();scroll(1214,false);frame(PHONE_OPEN_MS);
+    release();scroll(2500,false);settle();
+    assert.equal(section.dataset.active,'none');
+  });
+});

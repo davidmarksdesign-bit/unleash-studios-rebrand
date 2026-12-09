@@ -105,10 +105,12 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   };
   const finishFold=()=>{
     if(!fold?.done)return;
-    const {heading,anchor,restoreDevelopmentIntro}=fold;
+    const {heading,anchor,index}=fold;
     const top=heading.getBoundingClientRect().top;
-    const recover=restoreDevelopmentIntro&&rows[active].getBoundingClientRect().bottom>0
-      ?innerHeight*.34:null;
+    // Momentum can continue after the animation ends. Recover from the
+    // settled position only, and don't pull visitors back from the footer.
+    const recover=index===rows.length-1&&top<innerHeight*.22
+      &&rows[index].getBoundingClientRect().bottom>0?innerHeight*.34:null;
     // Resize exactly once after the paired animations. The temporary spacer
     // has offset every lost pixel above the incoming heading until now.
     clearFold();
@@ -139,7 +141,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     setActive(index);
     const openHeight=body.scrollHeight;
     const state={incoming,outgoing,spacer,heading:buttons[index],anchor:anchor!==top?anchor:null,
-      headingPageTop:top+window.scrollY,index,animations:[],done:false};
+      index,animations:[],done:false};
     fold=state;
     section.dataset.phoneFolding='true';
     if(!openHeight){clearFold();return false;}
@@ -153,10 +155,6 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     reveal.onfinish=()=>{
       if(fold!==state)return;
       state.done=true;
-      // Momentum during the reveal must not strand the reader at the photo.
-      // Leave the footer alone if the user has passed the whole panel.
-      state.restoreDevelopmentIntro=index===rows.length-1
-        &&state.headingPageTop-window.scrollY<innerHeight*.22;
       if(spacer)waitForQuiet();
       else if(!touching)finishFold();
     };

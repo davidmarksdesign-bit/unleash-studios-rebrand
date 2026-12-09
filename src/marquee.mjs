@@ -23,15 +23,16 @@ export function phaseForOffset(width, direction, offset) {
 
 const modulo = (n, length) => ((n % length) + length) % length;
 
-// The text row never resets as a strip. Recycle each letter-bearing layer
-// after its trailing edge clears the viewport, with a safe clipping margin.
-export function textTileCycle(width, viewport, count, index, offset) {
+// Neither lane resets as a strip. Each copy recycles only after it has
+// entirely cleared the viewport; the active copies keep moving.
+export function offscreenPanelCycle(width, viewport, count, index, offset, direction) {
   const padding = Math.min(24, width/3);
-  const start = (count-1)*width-padding;
-  const end = -width-padding;
+  const left = -width-padding;
+  const right = (count-1)*width-padding;
+  const [start,end] = direction > 0 ? [left,right] : [right,left];
   const length = count*width;
   const duration = length/marqueeSpeed(viewport)*1000;
-  const distance = modulo(start - (index*width + offset), length);
+  const distance = modulo((index*width + offset - start)*direction, length);
   return { offsets: [start-index*width,end-index*width], duration, phase: distance/length };
 }
 
@@ -81,7 +82,7 @@ export function mountMarquees({ hero, word, projects, button }) {
         ? (Number(lane.animation.currentTime) || 0) % lane.duration / lane.duration
         : undefined;
       const oldX = lane.recycle
-        ? lane.start - oldPhase*lane.width*lane.count
+        ? lane.start + direction*oldPhase*lane.width*lane.count
         : direction > 0 ? (oldPhase-1)*lane.width : -oldPhase*lane.width;
       const phase = oldPhase === undefined ? undefined : phaseForOffset(width, direction, oldX);
       const cycle = marqueeCycle(width, viewport, direction, lane.initialOffset, phase);
@@ -102,15 +103,15 @@ export function mountMarquees({ hero, word, projects, button }) {
         anim.currentTime = motion.phase * motion.duration;
         return anim;
       };
-      lane.recycle = Boolean(lane.content && typeof panel.animate === 'function');
+      lane.recycle = typeof panel.animate === 'function';
       if (lane.recycle) {
         track.style.transform = 'none';
         const offset = oldPhase === undefined ? -lane.initialOffset : oldX;
-        const first = textTileCycle(width,viewport,panelCount,0,offset);
+        const first = offscreenPanelCycle(width,viewport,panelCount,0,offset,direction);
         lane.start = first.offsets[0];
         lane.count = panelCount;
         lane.animations = Array.from(track.children, (tile,i) =>
-          animate(tile, i === 0 ? first : textTileCycle(width,viewport,panelCount,i,offset))
+          animate(tile, i === 0 ? first : offscreenPanelCycle(width,viewport,panelCount,i,offset,direction))
         );
         lane.duration = first.duration;
       } else {

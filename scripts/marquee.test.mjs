@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { marqueeCycle, marqueeSpeed, phaseForOffset, textTileCycle, mountMarquees } from '../src/marquee.mjs';
+import { marqueeCycle, marqueeSpeed, phaseForOffset, offscreenPanelCycle, mountMarquees } from '../src/marquee.mjs';
 
 const velocity = ({ duration, offsets }) => (offsets[1] - offsets[0]) * 1000 / duration;
 
@@ -121,7 +121,7 @@ test('individual text tiles recycle entirely outside the viewport while the visi
     const count = Math.ceil(viewport/width)+2;
     const positions = [];
     for(let i=0;i<count;i++){
-      const tile=textTileCycle(width,viewport,count,i,-27);
+      const tile=offscreenPanelCycle(width,viewport,count,i,-27,-1);
       assert.ok(tile.offsets[0]+i*width>viewport);
       assert.ok(tile.offsets[1]+i*width+width<0);
       assert.ok(Math.abs(velocity(tile)+marqueeSpeed(viewport))<1e-9);
@@ -132,6 +132,25 @@ test('individual text tiles recycle entirely outside the viewport while the visi
     assert.ok(positions.at(-1)+width>=viewport);
     for(let i=1;i<positions.length;i++){
       assert.ok(Math.abs(positions[i]-positions[i-1]-width)<1e-9);
+    }
+  }
+});
+
+test('right-moving artwork resets beyond both edges, even with fractional card widths', () => {
+  for (const [width,viewport] of [[2508,440],[2861.625,760],[3112.48,1363],[4000.5,1920]]) {
+    const count = Math.ceil(viewport/width)+2;
+    for(const offset of [-viewport*.27,-width*.49,-width+.5,0]){
+      const pos = [];
+      for(let i=0;i<count;i++){
+        const panel=offscreenPanelCycle(width,viewport,count,i,offset,1);
+        assert.ok(panel.offsets[0]+i*width+width<0);
+        assert.ok(panel.offsets[1]+i*width>viewport);
+        assert.ok(Math.abs(velocity(panel)-marqueeSpeed(viewport))<1e-9);
+        pos.push(i*width+panel.offsets[0]+(panel.offsets[1]-panel.offsets[0])*panel.phase);
+      }
+      pos.sort((a,b)=>a-b);
+      assert.ok(pos[0]<=0 && pos.at(-1)+width>=viewport);
+      for(let i=1;i<pos.length;i++)assert.ok(Math.abs(pos[i]-pos[i-1]-width)<1e-8);
     }
   }
 });

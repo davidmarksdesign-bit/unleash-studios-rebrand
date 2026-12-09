@@ -33,7 +33,7 @@ const motion=(!thumb&&!reduced.matches)
   :null;
 const services=document.querySelector('.services');
 mountServices(services,{
-  motion,reduced:reduced.matches||thumb,onLayoutChange:()=>ScrollTrigger.refresh()
+  motion,gsap,reduced:reduced.matches||thumb,onLayoutChange:()=>ScrollTrigger.refresh()
 });
 reduced.addEventListener('change',()=>location.reload());
 

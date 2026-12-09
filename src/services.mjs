@@ -69,7 +69,30 @@ export function phoneExitBox(rect,headingTop,navBottom,height,movement=1){
   return bottom-top>=10?{top,left:rect.left,width:rect.width,height:bottom-top,offset:rect.top-top}:null;
 }
 
-export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{}}={}){
+// One tween per reading group, not per line or bullet. The fold remains
+// in charge of geometry; the inner copy only changes transform and opacity.
+export function revealServiceCopy(gsap,body,{movement=1,lead=0,phone=false}={}){
+  if(!gsap||!body)return null;
+  const beats=[
+    body.querySelectorAll('.service-sprint,.service-package,.service-includes,.service-description'),
+    body.querySelectorAll('.service-deliverable'),
+    body.querySelectorAll('.service-individual,.service-individual-list')
+  ];
+  if(movement<0)beats.reverse();
+  const gap=phone ? .105 : .075;
+  const timeline=gsap.timeline({delay:lead/1000});
+  beats.forEach((elements,i)=>{
+    if(elements.length)timeline.fromTo(elements,{y:movement*10,opacity:0},{
+      y:0,opacity:1,duration:phone ? .28 : .24,ease:'power2.out',immediateRender:true
+    },i*gap);
+  });
+  let restored=false;
+  const restore=()=>{if(!restored){restored=true;timeline.revert();}};
+  timeline.eventCallback('onComplete',restore);
+  return restore;
+}
+
+export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=()=>{}}={}){
   if(!section)return;
   const mobile=matchMedia('(max-width: 650px)');
   const rows=[...section.querySelectorAll('.service-line')];
@@ -78,7 +101,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   const media=rows.map(row=>row.querySelector('.service-media'));
   const nav=typeof document!=='undefined'?document.querySelector('.mast'):null;
   let active=-1,paint=0,held=-1;
-  let desktopY=window.scrollY,desktopHeld=-1;
+  let desktopY=window.scrollY,desktopHeld=-1,restoreCopy=null;
   let timer=0,touching=false,sampleY=window.scrollY,sampleTime=-Infinity;
   let direction=0,travel=0,fast=false,slowSince=null,slowTravel=0,browseSettled=false,fold=null;
   const placeMedia=()=>{
@@ -101,6 +124,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     });
   };
   const clearFold=()=>{
+    restoreCopy?.();restoreCopy=null;
     if(!fold)return;
     const current=fold;fold=null;
     delete section.dataset.phoneFolding;
@@ -204,6 +228,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
           {duration:PHONE_OPEN_MS,easing:OPEN_EASE,delay:exit?PHONE_HANDOFF_LEAD_MS:0};
         slide(revealBody,movement*Math.max(0,revealHeight-10),0,timing);
         reveal=slide(revealWindow,-movement*revealHeight,0,timing);
+        restoreCopy=revealServiceCopy(gsap,revealBody,{movement,lead:timing.delay,phone:!desktop});
       }
       for(const {el,before} of desktopMoves){
         const top=el.getBoundingClientRect().top;
@@ -223,6 +248,9 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       };
     }else{
       if(desktop)delete section.dataset.desktopFolding;
+      if(index!==outgoingIndex&&!reduced&&!motion?.paused){
+        restoreCopy=revealServiceCopy(gsap,revealBody,{movement,phone:!desktop});
+      }
       requestAnimationFrame(onLayoutChange);
     }
   };

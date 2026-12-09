@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { marqueeCycle, marqueeSpeed, phaseForOffset, mountMarquees } from '../src/marquee.mjs';
+import { marqueeCycle, marqueeSpeed, phaseForOffset, textTileCycle, mountMarquees } from '../src/marquee.mjs';
 
 const velocity = ({ duration, offsets }) => (offsets[1] - offsets[0]) * 1000 / duration;
 
@@ -111,6 +111,27 @@ test('resized and wrapped tiles retain the same CSS-pixel offset', () => {
       const next = direction > 0 ? (phase-1)*width : -phase*width;
       const tiles = (next-x)/width;
       assert.ok(Math.abs(tiles-Math.round(tiles)) < 1e-10);
+    }
+  }
+});
+
+
+test('individual text tiles recycle entirely outside the viewport while the visible lane continues', () => {
+  for (const [width,viewport] of [[565,320],[573,440],[420,1363],[1540,1348],[140,390]]) {
+    const count = Math.ceil(viewport/width)+2;
+    const positions = [];
+    for(let i=0;i<count;i++){
+      const tile=textTileCycle(width,viewport,count,i,-27);
+      assert.ok(tile.offsets[0]+i*width>viewport);
+      assert.ok(tile.offsets[1]+i*width+width<0);
+      assert.ok(Math.abs(velocity(tile)+marqueeSpeed(viewport))<1e-9);
+      positions.push(i*width+tile.offsets[0]+(tile.offsets[1]-tile.offsets[0])*tile.phase);
+    }
+    positions.sort((a,b)=>a-b);
+    assert.ok(positions[0]<=0);
+    assert.ok(positions.at(-1)+width>=viewport);
+    for(let i=1;i<positions.length;i++){
+      assert.ok(Math.abs(positions[i]-positions[i-1]-width)<1e-9);
     }
   }
 });

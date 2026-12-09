@@ -21,6 +21,20 @@ export function phaseForOffset(width, direction, offset) {
   return direction > 0 ? (1 - travel / width) % 1 : travel / width;
 }
 
+const modulo = (n, length) => ((n % length) + length) % length;
+
+// The text row never resets as a strip. Recycle each letter-bearing layer
+// after its trailing edge clears the viewport, with a safe clipping margin.
+export function textTileCycle(width, viewport, count, index, offset) {
+  const padding = Math.min(24, width/3);
+  const start = (count-1)*width-padding;
+  const end = -width-padding;
+  const length = count*width;
+  const duration = length/marqueeSpeed(viewport)*1000;
+  const distance = modulo(start - (index*width + offset), length);
+  return { offsets: [start-index*width,end-index*width], duration, phase: distance/length };
+}
+
 export function mountMarquees({ hero, word, projects, button }) {
   const lanes = [
     { track: word, direction: -1, fixedTextPeriod: true },
@@ -41,9 +55,11 @@ export function mountMarquees({ hero, word, projects, button }) {
   }
 
   const sync = () => {
-    for (const { animation } of lanes) {
-      if (paused || !visible || document.hidden) animation?.pause();
-      else animation?.play();
+    for (const { animations = [] } of lanes) {
+      for (const animation of animations) {
+        if (paused || !visible || document.hidden) animation.pause();
+        else animation.play();
+      }
     }
   };
   let fontReady = typeof document.fonts?.load !== 'function';
@@ -64,7 +80,9 @@ export function mountMarquees({ hero, word, projects, button }) {
       const oldPhase = lane.animation && lane.duration
         ? (Number(lane.animation.currentTime) || 0) % lane.duration / lane.duration
         : undefined;
-      const oldX = direction > 0 ? (oldPhase - 1) * lane.width : -oldPhase * lane.width;
+      const oldX = lane.recycle
+        ? lane.start - oldPhase*lane.width*lane.count
+        : direction > 0 ? (oldPhase-1)*lane.width : -oldPhase*lane.width;
       const phase = oldPhase === undefined ? undefined : phaseForOffset(width, direction, oldX);
       const cycle = marqueeCycle(width, viewport, direction, lane.initialOffset, phase);
       const panelCount = Math.max(cycle.repeatCount, lane.authoredCount);
@@ -75,13 +93,31 @@ export function mountMarquees({ hero, word, projects, button }) {
       }
       while (track.children.length > panelCount) track.lastElementChild.remove();
 
-      lane.animation?.cancel();
-      lane.animation = track.animate(
-        cycle.offsets.map(offset => ({ transform: `translate3d(${offset}px,0,0)` })),
-        { duration: cycle.duration, iterations: Infinity, easing: 'linear' }
-      );
-      lane.animation.currentTime = cycle.phase * cycle.duration;
-      lane.duration = cycle.duration;
+      for (const animation of lane.animations ?? []) animation.cancel();
+      const animate = (target,motion) => {
+        const anim = target.animate(
+          motion.offsets.map(offset => ({ transform: `translate3d(${offset}px,0,0)` })),
+          { duration: motion.duration, iterations: Infinity, easing: 'linear' }
+        );
+        anim.currentTime = motion.phase * motion.duration;
+        return anim;
+      };
+      lane.recycle = Boolean(lane.content && typeof panel.animate === 'function');
+      if (lane.recycle) {
+        track.style.transform = 'none';
+        const offset = oldPhase === undefined ? -lane.initialOffset : oldX;
+        const first = textTileCycle(width,viewport,panelCount,0,offset);
+        lane.start = first.offsets[0];
+        lane.count = panelCount;
+        lane.animations = Array.from(track.children, (tile,i) =>
+          animate(tile, i === 0 ? first : textTileCycle(width,viewport,panelCount,i,offset))
+        );
+        lane.duration = first.duration;
+      } else {
+        lane.animations = [animate(track,cycle)];
+        lane.duration = cycle.duration;
+      }
+      lane.animation = lane.animations[0];
       lane.width = width;
       lane.viewport = viewport;
     }

@@ -40,7 +40,7 @@ test('Clay Passage sits in the nav while the marquee keeps its drawn asterisks',
 
 test('portable geometry keeps its detail within the model download budget', () => {
   for (const [file,triangleCount,maxBytes] of [
-    ['imac.glb',97582,675000],['logo.glb',6456,65000]
+    ['imac.glb',97584,675000],['logo.glb',6456,65000]
   ]) {
     const glb = readFileSync(resolve(root,'assets',file));
     assert.ok(glb.length < maxBytes, file);
@@ -77,4 +77,66 @@ test('the web iMac includes the reference hardware and embedded speaker details'
     assert.ok(schema.nodes.some(n => n.name?.startsWith(name)), name);
   }
   assert.equal(schema.images.filter(i => i.mimeType === 'image/jpeg' && i.bufferView != null).length, 2);
+});
+
+// Decode the deployed GLB, not the Blender source. A bad index slice can
+// cross the chin even when the speaker vertices and bounds look correct.
+test('every web speaker triangle clears the front housing', async () => {
+  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+  const {MeshoptDecoder}=await import('three/addons/libs/meshopt_decoder.module.js');
+  const {Vector3}=await import('three');
+  // The geometry assertion doesn't need browser pixel decoding.
+  const previousSelf=globalThis.self, previousBitmap=globalThis.createImageBitmap;
+  globalThis.self=globalThis;
+  globalThis.createImageBitmap=async () => ({width:192,height:192,close() {}});
+  let scene;
+  try {
+    const bytes=readFileSync(resolve(root,'assets/imac.glb'));
+    ({scene}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+      .parseAsync(Uint8Array.from(bytes).buffer,''));
+  } finally {
+    if(previousSelf===undefined)delete globalThis.self;else globalThis.self=previousSelf;
+    if(previousBitmap===undefined)delete globalThis.createImageBitmap;else globalThis.createImageBitmap=previousBitmap;
+  }
+  scene.updateMatrixWorld(true);
+function meshTris(g){
+ const pos=g.geometry.attributes.position;const points=[];
+ for(let i=0;i<pos.count;i++)points.push(new Vector3().fromBufferAttribute(pos,i).applyMatrix4(g.matrixWorld).toArray());
+ const out=[];const ix=g.geometry.index.array;
+ for(let i=0;i<ix.length;i+=3)out.push([points[ix[i]],points[ix[i+1]],points[ix[i+2]]]);return out;
+}
+ const caseM=scene.children.find(o=>o.name.startsWith('One_continuous_shell'));
+ const body=caseM.children.flatMap(meshTris);
+ const indexed=new Map(),dy=.022;
+ for(const t of body){
+  const mx=[Math.min(...t.map(p=>p[0])),Math.max(...t.map(p=>p[0]))],my=[Math.min(...t.map(p=>p[1])),Math.max(...t.map(p=>p[1]))];
+  if(mx[0]>.9||mx[1]<-.9||my[0]>-.3||my[1]<-.84)continue;
+  for(let i=Math.floor(mx[0]/dy);i<=Math.floor(mx[1]/dy);i++)for(let j=Math.floor(my[0]/dy);j<=Math.floor(my[1]/dy);j++){const k=i+':'+j;if(!indexed.has(k))indexed.set(k,[]);indexed.get(k).push(t)}
+ }
+ function front(x,y){
+  const ts=indexed.get(Math.floor(x/dy)+':'+Math.floor(y/dy))??[];
+  let result=-Infinity;
+  for(const [a,b,c] of ts){
+   const q=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);if(Math.abs(q)<1e-8)continue;
+   const u=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(y-c[1]))/q,v=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(y-c[1]))/q;
+   if(u>=-.000001&&v>=-.000001&&u+v<=1.000001)result=Math.max(result,a[2]*u+b[2]*v+c[2]*(1-u-v));
+  }
+  return result;
+ }
+ const details=scene.children.find(o=>o.name.startsWith('G3_interior_and_exterior_details'));
+ const speakers=details.children.filter(o=>o.material.name.startsWith('Bondi grille'));
+ assert.equal(speakers.length,2);
+ for(const g of speakers){
+  let min=Infinity,max=-Infinity,bad=0,n=0,miss=0;
+  const tt=meshTris(g);assert.equal(tt.length,60);for(const [a,b,c] of tt){for(let i=0;i<=16;i++)for(let j=0;j<=16-i;j++){
+    const [x,y,z]=[0,1,2].map(k=>(a[k]*i+b[k]*j+c[k]*(16-i-j))/16);
+    const shell=front(x,y);if(!Number.isFinite(shell)){miss++;continue;}
+    const gap=z-shell;min=Math.min(min,gap);max=Math.max(max,gap);bad+=gap<0;n++;
+  }}
+
+  assert.equal(miss,0,g.material.name+' should sit on the chin');
+  assert.equal(n,9180,g.material.name);
+  assert.equal(bad,0,g.material.name+' crosses the chin');
+  assert.ok(min>.002 && max<.025,g.material.name+' should stay close to the housing');
+ }
 });

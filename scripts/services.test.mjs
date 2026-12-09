@@ -95,7 +95,7 @@ test('phone details give up their space on close and slide visually without anim
   assert.doesNotMatch(css,/transition:grid-template-rows|data-phone-flow/);
 });
 
-function phoneHarness({reduced=false,animated=false}={},check){
+function phoneHarness({reduced=false,animated=false,isolateDesign=false}={},check){
   const originals=new Map();
   const inject=(name,value)=>{originals.set(name,Object.getOwnPropertyDescriptor(globalThis,name));Object.defineProperty(globalThis,name,{configurable:true,writable:true,value});};
   const frames=[],listeners={},timers=new Map(),offsets=[],canceled=new Set();
@@ -130,9 +130,9 @@ function phoneHarness({reduced=false,animated=false}={},check){
     return {dataset:{service},button,note,getBoundingClientRect,querySelector:s=>s==='button'?button:s==='.service-note'?note:null};
   });
   const animate=(el,{height},{duration})=>{
-    const from=parseFloat(height[0]),to=parseFloat(height[1]);
-    el.actual=from;
-    const action={startTime:now,el,from,to,duration,done:false,cancel(){this.done=true;delete el.actual;}};
+    const from=height?parseFloat(height[0]):0,to=height?parseFloat(height[1]):0;
+    if(height)el.actual=from;
+    const action={startTime:now,el,from,to,duration,height:!!height,done:false,cancel(){this.done=true;if(height)delete el.actual;}};
     animations.push(action);return action;
   };
   const section={...part(),dataset:{},querySelectorAll:()=>rows,prepend(node){spacer=node;}};
@@ -144,7 +144,7 @@ function phoneHarness({reduced=false,animated=false}={},check){
     for(const a of animations){
       if(a.done)continue;
       const p=Math.min(1,(now-a.startTime)/a.duration);
-      a.el.actual=a.from+(a.to-a.from)*p;
+      if(a.height)a.el.actual=a.from+(a.to-a.from)*p;
       if(p===1){a.done=true;a.onfinish?.();}
     }
     for(const entry of frames.splice(0))if(!canceled.has(entry.id))entry.fn(now);
@@ -153,9 +153,9 @@ function phoneHarness({reduced=false,animated=false}={},check){
   const settle=()=>{for(const [id,fn] of [...timers]){if(timers.delete(id))fn();}paint();};
   const scroll=(n,quiet=true)=>{y=n;listeners.scroll?.();paint();if(quiet)settle();};
   try{
-    mountServices(section,{reduced,onLayoutChange:()=>refreshes++});
+    mountServices(section,{reduced,isolateDesign,onLayoutChange:()=>refreshes++});
     paint();
-    check({section,rows,scroll,settle,frame,offsets,y:()=>y,timerCount:()=>timers.size,getRefreshes:()=>refreshes,
+    check({section,rows,scroll,settle,frame,offsets,animations,y:()=>y,timerCount:()=>timers.size,getRefreshes:()=>refreshes,
       touch:()=>listeners.touchstart?.(), release:()=>listeners.touchend?.({touches:[]}),
       tap:i=>{rows[i].button.handlers.click();paint();}});
   }finally{
@@ -319,4 +319,30 @@ test('after passing the entire Development panel, settling does not pull the pag
     release();scroll(2500,false);settle();
     assert.equal(section.dataset.active,'none');
   });
+});
+
+test('isolated Strategy to Design commits one layout, then animates only the visible layer',()=>{
+  phoneHarness({animated:true,isolateDesign:true},({section,rows,touch,release,scroll,settle,frame,offsets,animations})=>{
+    scroll(210);frame(PHONE_OPEN_MS);settle();
+    touch();scroll(1082,false);
+    assert.equal(section.dataset.active,'strategy');
+    release();settle();
+    assert.equal(section.dataset.active,'design');
+    assert.deepEqual(rows.map(row=>row.note.attrs['aria-hidden']),['true','false','true']);
+    assert.deepEqual(offsets,[-700]);
+    assert.equal(rows[1].button.getBoundingClientRect().top,400);
+    assert.equal(animations.filter(a=>a.height&&!a.done).length,0);
+    frame(180);
+    assert.equal(rows[1].button.getBoundingClientRect().top,400);
+    assert.deepEqual(offsets,[-700]);
+    frame(400);
+    assert.equal(section.dataset.designFlip,undefined);
+  });
+});
+test('still A/B keeps the normal accordion and sticky layout, without entering the renderer',()=>{
+  const source=readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
+  assert.match(source,/isolateDesign:true/);
+  assert.match(source,/else if\(stillProbe\)\{[\s\S]*?else start\(\)/);
+  const still=source.split('else if(stillProbe){')[1].split('else start()')[0];
+  assert.doesNotMatch(still,/classList\.add\('static'\)|getContext|reduced/);
 });

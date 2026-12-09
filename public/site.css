@@ -280,3 +280,14 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   to{opacity:1;transform:none}
 }
 @media(prefers-reduced-motion:reduce){.services *,.services *::after{transition:none!important}}
+
+@media(max-width:650px){
+  .services[data-design-flip="true"] .service-note[aria-hidden="false"] .service-note-body{animation:none}
+  .service-test-exit{position:fixed;z-index:5;overflow:hidden;pointer-events:none}
+  .service-test-exit .service-test-exit-content{
+    position:absolute;display:block;width:100%;max-width:none;margin:0;
+    opacity:1;visibility:visible;transform:none;transition:none;background:var(--chalk)
+  }
+  .service-test-exit .service-media{display:block}
+  .service-test-exit .service-media figure{opacity:1;visibility:visible;transform:none;clip-path:none;transition:none}
+}

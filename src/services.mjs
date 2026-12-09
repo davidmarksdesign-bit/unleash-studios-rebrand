@@ -40,7 +40,7 @@ export function phoneFoldPlan(openHeight,closeHeight){
   };
 }
 
-export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{}}={}) {
+export function mountServices(section,{motion,reduced=false,isolateDesign=false,onLayoutChange=()=>{}}={}) {
   if(!section)return;
   const mobile=matchMedia('(max-width: 650px)');
   const rows=[...section.querySelectorAll('.service-line')];
@@ -49,7 +49,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   const media=rows.map(row=>row.querySelector('.service-media'));
   let active=-1,zone=-1,paint=0,override=false,held=-1;
   let timer=0,touching=false,settledY=window.scrollY,forwardPaint=0,pendingForward=-1;
-  let fold=null;
+  let fold=null,visualExit=null,designLock=false;
   const placeMedia=()=>{
     rows.forEach((row,i)=>{
       if(!media[i])return;
@@ -79,6 +79,71 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     // A scroll event from the anchor correction must not reverse the swap.
     settledY=window.scrollY;
     requestAnimationFrame(onLayoutChange);
+  };
+  const removeVisualExit=()=>{
+    const exit=visualExit;visualExit=null;
+    exit?.remove();
+  };
+  const snapshotExit=(nextTop)=>{
+    if(typeof document==='undefined')return null;
+    const body=notes[0].querySelector?.('.service-note-body');
+    const rect=body?.getBoundingClientRect?.();
+    if(!rect?.width)return null;
+    const top=Math.max(60,rect.top),bottom=Math.min(nextTop-6,rect.bottom,innerHeight);
+    if(bottom<top+16)return null;
+    const mask=document.createElement('div'),content=document.createElement('div');
+    mask.className='service-test-exit';
+    mask.inert=true;mask.setAttribute('aria-hidden','true');
+    Object.assign(mask.style,{top:top+'px',left:rect.left+'px',width:rect.width+'px',height:bottom-top+'px'});
+    const clone=body.cloneNode(true);
+    clone.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
+    content.className='service-note service-test-exit-content';
+    content.style.top=(rect.top-top)+'px';
+    content.append(clone);mask.append(content);document.body.append(mask);
+    return mask;
+  };
+  const flipDesign=(top,anchor)=>{
+    const note=notes[1],heading=buttons[1];
+    if(!note?.animate||typeof document==='undefined')return false;
+    removeVisualExit();
+    const items=[section.querySelector?.('.services-head'),rows[0].querySelector('h3'),
+      rows[0].querySelector('.service-outcome'),rows[2].querySelector('h3'),rows[2].querySelector('.service-outcome')].filter(Boolean);
+    const before=items.map(item=>item.getBoundingClientRect());
+    visualExit=snapshotExit(Math.min(top,anchor));
+    section.dataset.designFlip='true';
+    designLock=true;
+    // Commit final dimensions only once. From here on, paint-only keyframes
+    // show the fold; no GSAP refresh, spacer, or height tween runs per frame.
+    phoneSwap(1,()=>heading.getBoundingClientRect().top,anchor);
+    for(let i=0;i<items.length;i++){
+      const from=before[i],to=items[i].getBoundingClientRect();
+      const entered=from.bottom<=60&&to.top<innerHeight&&to.bottom>60;
+      const leaving=from.top<innerHeight&&from.bottom>60;
+      if(!entered&&!leaving)continue;
+      const delta=Math.max(-innerHeight,Math.min(innerHeight,from.top-to.top));
+      if(Math.abs(delta)<1)continue;
+      items[i].animate([
+        {transform:'translateY('+delta+'px)',opacity:entered?0:1},
+        {transform:'translateY(0)',opacity:1}
+      ],{duration:400,easing:FOLD_EASE,fill:'backwards'});
+    }
+    if(visualExit){
+      const collapse=visualExit.animate([
+        {clipPath:'inset(0)',transform:'translateY(0)',opacity:1},
+        {clipPath:'inset(0 0 100% 0)',transform:'translateY(-12px)',opacity:.65}
+      ],{duration:350,easing:FOLD_EASE,fill:'both'});
+      collapse.onfinish=removeVisualExit;
+    }
+    const reveal=note.animate([
+      {clipPath:'inset(0 0 100% 0)',opacity:.8},
+      {clipPath:'inset(0)',opacity:1}
+    ],{duration:440,easing:FOLD_EASE,fill:'backwards'});
+    reveal.onfinish=()=>{
+      designLock=false;
+      delete section.dataset.designFlip;
+      if(Math.abs(window.scrollY-settledY)>=PHONE_SCROLL_DEADBAND)waitForQuiet();
+    };
+    return true;
   };
   const clearFold=()=>{
     if(!fold)return;
@@ -162,7 +227,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   };
   const settlePhone=(initial=false)=>{
     timer=0;
-    if(!mobile.matches||reduced||touching||motion?.paused)return;
+    if(!mobile.matches||reduced||touching||motion?.paused||designLock)return;
     if(fold){finishFold();return;}
     const delta=window.scrollY-settledY;
     if(delta>=0&&closeDevelopmentOutsideView())return;
@@ -184,6 +249,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       section.dataset.phoneForward=String(direction>0);
       if(direction>0){
         anchor=forwardHeadingAnchor(top,innerHeight);
+        if(isolateDesign&&active===0&&next===1&&flipDesign(top,anchor))return;
         if(smoothForward(next,top,anchor))return;
       }
       phoneSwap(next,()=>heading.getBoundingClientRect().top,anchor);
@@ -215,7 +281,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   };
   const scanForward=()=>{
     forwardPaint=0;
-    if(fold||!mobile.matches||motion?.paused||window.scrollY-settledY<PHONE_SCROLL_DEADBAND)return;
+    if(fold||designLock||!mobile.matches||motion?.paused||window.scrollY-settledY<PHONE_SCROLL_DEADBAND)return;
     const i=active+1,button=buttons[i];
     if(!button||i===held)return;
     const {top,bottom}=button.getBoundingClientRect();
@@ -224,7 +290,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       pendingForward=i;
       // At normal scroll speed the reveal begins at the line, without
       // waiting for release. A fast swipe can still use the settled path.
-      if(top>=innerHeight*.34){
+      if(top>=innerHeight*.34&&!(isolateDesign&&active===0&&i===1)){
         section.dataset.phoneForward='true';
         smoothForward(i,top,top);
       }
@@ -270,6 +336,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     }
   };
   mobile.addEventListener('change',()=>{
+    removeVisualExit();designLock=false;delete section.dataset.designFlip;
     setActive(-1);placeMedia();reset();
     requestAnimationFrame(onLayoutChange);
   });
@@ -278,7 +345,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     addEventListener('resize',()=>{if(!mobile.matches)queue();});
     addEventListener('touchstart',()=>{
       if(!mobile.matches)return;
-      touching=true;pendingForward=-1;if(fold)fold.anchor=null;clearTimeout(timer);timer=0;
+      touching=true;pendingForward=-1;removeVisualExit();if(fold)fold.anchor=null;clearTimeout(timer);timer=0;
     },{passive:true});
     const release=event=>{
       if(!mobile.matches||event.touches.length)return;

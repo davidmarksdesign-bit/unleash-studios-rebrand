@@ -21,18 +21,28 @@ const finePointer=matchMedia('(any-hover: hover) and (any-pointer: fine)');
 const projects=document.querySelector('.project-track');
 const modes=new URLSearchParams(location.search);
 const thumb=modes.has('thumb');
+const stillProbe=!thumb&&modes.get('imac')==='still';
 const motion=(!thumb&&!reduced.matches)
   ?mountMarquees({hero,word,projects,button:pauseButton})
   :null;
 const services=document.querySelector('.services');
 mountServices(services,{
-  motion,reduced:reduced.matches||thumb,onLayoutChange:()=>ScrollTrigger.refresh()
+  motion,reduced:reduced.matches||thumb,isolateDesign:true,onLayoutChange:()=>ScrollTrigger.refresh()
 });
 reduced.addEventListener('change',()=>location.reload());
 
 if (reduced.matches && !thumb) {
   document.body.classList.add('static');
   projects?.parentElement.setAttribute('tabindex','0');
+}
+else if(stillProbe){
+  // Same sticky geometry and live accordion, without creating a WebGL canvas.
+  model.dataset.diagnostic='still';
+  const tint={mix:0};
+  const fade=gsap.to(tint,{mix:1,duration:.96,ease:'sine.inOut',paused:true,
+    onUpdate:()=>document.body.style.setProperty('--mint-opacity',String(tint.mix))});
+  const sync=trigger=>{if(!motion?.paused){if(scrollY>=trigger.start)fade.play();else fade.reverse();}};
+  ScrollTrigger.create({trigger:contact,start:'top 30%',onEnter:sync,onLeaveBack:sync,onRefresh:sync});
 }
 else start().catch(error=>{
   console.warn('Using the static iMac poster:',error.message);

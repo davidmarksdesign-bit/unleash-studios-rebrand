@@ -56,12 +56,12 @@ test('brand metadata uses static, absolute share URLs and the Clay on Paper Pass
   assert.match(head, /property="og:url" content="https:\/\/unleashstudios.dev\/"/);
   const [,card] = head.match(/property="og:image" content="https:\/\/unleashstudios.dev\/(assets\/[^"]+)"/);
   assert.equal(readFileSync(resolve(root, card)).toString('ascii', 8, 12), 'WEBP');
-  for(const file of ['favicon.ico','favicon-clay-paper.svg','apple-touch-icon.png']){
+  for(const file of ['favicon.ico','favicon-clay-circle.svg','apple-touch-icon.png']){
     assert.ok(head.includes(`href="${file}`));
     assert.ok(existsSync(resolve(root, file)));
   }
-  const icon = read('favicon-clay-paper.svg');
+  const icon = read('favicon-clay-circle.svg');
   assert.match(icon, /#A45440/);
-  assert.match(icon, /#FAF8F2/);
+  assert.match(icon, /<circle [^>]*fill="#FAF8F2"/);
   assert.doesNotMatch(icon, /#222826|<image/);
 });

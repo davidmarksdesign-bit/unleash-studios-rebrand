@@ -40,7 +40,7 @@ test('Clay Passage sits in the nav while the marquee keeps its drawn asterisks',
 
 test('portable geometry keeps its detail within the model download budget', () => {
   for (const [file,triangleCount,maxBytes] of [
-    ['imac.glb',100924,675000],['logo.glb',6456,65000]
+    ['imac.glb',97582,675000],['logo.glb',6456,65000]
   ]) {
     const glb = readFileSync(resolve(root,'assets',file));
     assert.ok(glb.length < maxBytes, file);
@@ -68,4 +68,13 @@ test('brand metadata uses static, absolute share URLs and the Clay on Paper Pass
   assert.match(icon, /#A45440/);
   assert.match(icon, /<circle [^>]*fill="#FAF8F2"/);
   assert.doesNotMatch(icon, /#222826|<image/);
+});
+
+test('the web iMac includes the reference hardware and embedded speaker details', () => {
+  const bytes = readFileSync(resolve(root, 'assets/imac.glb'));
+  const schema = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+  for (const name of ['Fold-down front support', 'Front clear rounded foot', 'Rear clear rounded foot', 'Inset Apple badge body face', 'Inset Apple badge leaf face', 'CRT Live Surface']) {
+    assert.ok(schema.nodes.some(n => n.name?.startsWith(name)), name);
+  }
+  assert.equal(schema.images.filter(i => i.mimeType === 'image/jpeg' && i.bufferView != null).length, 2);
 });

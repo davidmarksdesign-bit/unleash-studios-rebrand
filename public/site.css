@@ -150,7 +150,9 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 .service-line:not(:last-child){min-height:calc(var(--service-row-min) + 3rem);padding-bottom:calc(var(--service-row-bottom) + 3rem)}
 .service-line h3{margin:0;line-height:1}
 .service-line button{appearance:none;background:none;border:0;padding:0 0 3px;color:var(--charcoal);font:600 clamp(26px,3.8vw,53px)/1 "Instrument Sans",sans-serif;letter-spacing:-.065em;display:inline-flex;align-items:center;gap:.24em;cursor:pointer;pointer-events:auto;text-align:left}
-.service-label{display:inline-block;padding-bottom:.11em}
+/* Tight tracking can leave the final glyph outside the text box. Give the
+   clipped gradient some bleed without changing the position of the plus. */
+.service-label{display:inline-block;padding-bottom:.11em;padding-inline-end:.14em;margin-inline-end:-.14em}
 .service-line button:is([aria-expanded="true"],:focus-visible) .service-label{color:var(--clay);text-decoration:underline;text-underline-offset:.12em}
 @media(hover:hover){
   .service-line button:hover .service-label{color:var(--clay);text-decoration:underline;text-underline-offset:.12em}

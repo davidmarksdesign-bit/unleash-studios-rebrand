@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {serviceInFocus,phoneNextService,mountServices} from '../src/services.mjs';
+import {serviceInFocus,phoneNextService,forwardHeadingAnchor,mountServices} from '../src/services.mjs';
 import {readFileSync} from 'node:fs';
 test('service zones open and close in both scroll directions',()=>{
   const rows=[{top:100,bottom:214},{top:214,bottom:328},{top:328,bottom:442}];
@@ -91,7 +91,8 @@ test('phone details give up their space on close and slide visually without anim
   const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
   assert.match(css,/\.service-note\[aria-hidden="false"\]\{grid-template-rows:1fr\}/);
   assert.match(css,/grid-template-rows:0fr/);
-  assert.match(css,/animation:phone-service-slide/);
+  assert.match(css,/animation:phone-service-slide-down/);
+  assert.match(css,/animation:phone-service-slide-closed/);
   assert.doesNotMatch(css,/transition:grid-template-rows|data-phone-flow/);
 });
 
@@ -123,7 +124,7 @@ function phoneHarness({reduced=false}={},check){
   const section={...part(),dataset:{},querySelectorAll:()=>rows};
   const paint=()=>{while(frames.length)frames.shift()();};
   const settle=()=>{for(const [id,fn] of [...timers]){if(timers.delete(id))fn();}paint();};
-  const scroll=(n,quiet=true)=>{y=n;listeners.scroll?.();if(quiet)settle();};
+  const scroll=(n,quiet=true)=>{y=n;listeners.scroll?.();paint();if(quiet)settle();};
   try{
     mountServices(section,{reduced,onLayoutChange:()=>refreshes++});
     paint();
@@ -184,4 +185,31 @@ test('reduced motion is tap-only and still enforces one genuinely collapsed pane
     tap(0);tap(1);assert.equal(section.dataset.active,'design');
     assert.deepEqual(rows.map(row=>row.note.attrs['aria-hidden']),['true','false','true']);
   });
+});
+
+test('forward handoff catches Design and Development even if the swipe ends above the heading',()=>{
+  phoneHarness({},({section,rows,scroll,touch,release,settle})=>{
+    scroll(210);assert.equal(section.dataset.active,'strategy');
+    touch();scroll(955,false); // Design reaches the earlier 66vh line.
+    scroll(1535,false); // Momentum goes past the heading.
+    release();settle();
+    assert.equal(section.dataset.active,'design');
+    assert.equal(rows[1].button.getBoundingClientRect().top,272);
+    touch();scroll(1100,false);
+    scroll(1655,false);
+    release();settle();
+    assert.equal(section.dataset.active,'development');
+    assert.equal(rows[2].button.getBoundingClientRect().top,272);
+    assert.deepEqual(rows.map(row=>row.note.attrs['aria-hidden']),['true','true','false']);
+  });
+  assert.equal(forwardHeadingAnchor(488,800),488);
+  assert.equal(forwardHeadingAnchor(92,800),272);
+});
+
+test('the exit visual is inert, clipped, and outside layout',()=>{
+  const css=readFileSync(new URL('../public/site.css',import.meta.url),'utf8');
+  const js=readFileSync(new URL('../src/services.mjs',import.meta.url),'utf8');
+  assert.match(css,/\.service-exit\{\s*position:fixed;[^}]*pointer-events:none/);
+  assert.match(js,/frame\.setAttribute\('aria-hidden','true'\)/);
+  assert.match(js,/frame\.inert=true/);
 });

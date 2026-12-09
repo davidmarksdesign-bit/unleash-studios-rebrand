@@ -1,6 +1,7 @@
 // Desktop keeps its continuous scroll zones. Phone accordion swaps wait
 // until the gesture settles so viewport anchoring cannot fight momentum.
 export const PHONE_SETTLE_MS=110;
+const PHONE_FORWARD_SETTLE_MS=78;
 const PHONE_SCROLL_DEADBAND=12;
 
 export function serviceInFocus(rows,y) {
@@ -8,11 +9,11 @@ export function serviceInFocus(rows,y) {
 }
 
 export function phoneNextService(heads,active,height,direction,held=-1) {
-  const forward=i=>height*(i===0?.55:.60);
+  const forward=i=>height*(i===0?.55:.66);
   if(direction>0){
     if(active<0)return heads.findIndex(({top,bottom},i)=>i!==held&&top<=forward(i)&&bottom>0);
     const i=active+1,next=heads[i];
-    return next&&i!==held&&next.top<=forward(i)&&next.top>-height*.24?i:-1;
+    return next&&i!==held&&next.top<=forward(i)&&next.top>-height*.46?i:-1;
   }
   const line=height*.42;
   if(active>=0){
@@ -25,6 +26,10 @@ export function phoneNextService(heads,active,height,direction,held=-1) {
   return -1;
 }
 
+export function forwardHeadingAnchor(top,height){
+  return top<height*.29?height*.34:top;
+}
+
 export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{}}={}) {
   if(!section)return;
   const mobile=matchMedia('(max-width: 650px)');
@@ -33,7 +38,32 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   const notes=rows.map(row=>row.querySelector('.service-note'));
   const media=rows.map(row=>row.querySelector('.service-media'));
   let active=-1,zone=-1,paint=0,override=false,held=-1;
-  let timer=0,touching=false,settledY=window.scrollY;
+  let timer=0,touching=false,settledY=window.scrollY,forwardPaint=0,pendingForward=-1,outgoing=null;
+  const clearOutgoing=()=>{outgoing?.remove();outgoing=null;};
+  const makeOutgoing=(index,headingTop)=>{
+    if(index<0||reduced||motion?.paused||typeof document==='undefined')return;
+    const body=notes[index].querySelector?.('.service-note-body');
+    if(!body)return;
+    const rect=body.getBoundingClientRect();
+    const top=Math.max(0,rect.top),end=Math.min(innerHeight,rect.bottom,headingTop-6);
+    if(end-top<24)return;
+    clearOutgoing();
+    const frame=document.createElement('div'),content=document.createElement('div');
+    frame.className='service-exit';
+    frame.setAttribute('aria-hidden','true');
+    frame.inert=true;
+    Object.assign(frame.style,{top:top+'px',left:rect.left+'px',width:rect.width+'px',height:(end-top)+'px'});
+    content.className='service-note service-exit-content';
+    content.style.top=(rect.top-top)+'px';
+    const visual=body.cloneNode(true);
+    visual.removeAttribute('id');
+    visual.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
+    content.append(visual);frame.append(content);document.body.append(frame);
+    outgoing=frame;
+    frame.addEventListener('animationend',event=>{
+      if(event.target===frame&&outgoing===frame)clearOutgoing();
+    });
+  };
   const placeMedia=()=>{
     rows.forEach((row,i)=>{
       if(!media[i])return;
@@ -76,10 +106,18 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     }
     const direction=initial?1:Math.sign(delta);
     const heads=buttons.map(button=>button.getBoundingClientRect());
-    const next=phoneNextService(heads,active,innerHeight,direction,held);
+    const caught=direction>0&&pendingForward===active+1&&pendingForward!==held
+      &&rows.at(-1).getBoundingClientRect().bottom>0?pendingForward:-1;
+    pendingForward=-1;
+    const next=caught>=0?caught:phoneNextService(heads,active,innerHeight,direction,held);
     if(next>=0){
       const heading=buttons[next],top=heads[next].top;
-      const anchor=top<62?innerHeight*(next===0?.55:.60):top;
+      let anchor=top<62?innerHeight*(next===0?.55:.60):top;
+      section.dataset.phoneForward=String(direction>0);
+      if(direction>0){
+        anchor=forwardHeadingAnchor(top,innerHeight);
+        makeOutgoing(active,Math.min(top,anchor));
+      }
       phoneSwap(next,()=>heading.getBoundingClientRect().top,anchor);
       return;
     }
@@ -99,13 +137,30 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   const queue=()=>{if(!paint)paint=requestAnimationFrame(sync);};
   const waitForQuiet=()=>{
     clearTimeout(timer);timer=0;
-    if(!touching&&!reduced&&!motion?.paused)timer=setTimeout(settlePhone,PHONE_SETTLE_MS);
+    if(!touching&&!reduced&&!motion?.paused){
+      const delay=window.scrollY>settledY?PHONE_FORWARD_SETTLE_MS:PHONE_SETTLE_MS;
+      timer=setTimeout(settlePhone,delay);
+    }
   };
-  const scroll=()=>{if(mobile.matches)waitForQuiet();else queue();};
+  const scanForward=()=>{
+    forwardPaint=0;
+    if(!mobile.matches||motion?.paused||window.scrollY-settledY<PHONE_SCROLL_DEADBAND)return;
+    const i=active+1,button=buttons[i];
+    if(!button||i===held)return;
+    const {top,bottom}=button.getBoundingClientRect();
+    if(top<=innerHeight*(i===0?.55:.66)&&bottom>0)pendingForward=i;
+  };
+  const scroll=()=>{
+    if(!mobile.matches){queue();return;}
+    if(Math.abs(window.scrollY-settledY)>3)clearOutgoing();
+    if(!forwardPaint)forwardPaint=requestAnimationFrame(scanForward);
+    waitForQuiet();
+  };
   buttons.forEach((button,i)=>{
     button.addEventListener('click',()=>{
       if(mobile.matches){
-        held=i;
+        held=i;pendingForward=-1;clearOutgoing();
+        section.dataset.phoneForward='false';
         const measure=()=>button.getBoundingClientRect().top;
         phoneSwap(active===i?-1:i,measure,measure());
         return;
@@ -118,13 +173,14 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   section.addEventListener('keydown',event=>{
     if(event.key!=='Escape'||active<0)return;
     if(mobile.matches){
-      held=active;
+      held=active;pendingForward=-1;clearOutgoing();
       const button=buttons[active],measure=()=>button.getBoundingClientRect().top;
       phoneSwap(-1,measure,measure());
     }else{override=true;setActive(-1);}
   });
   const reset=()=>{
-    clearTimeout(timer);timer=0;zone=-1;held=-1;override=false;touching=false;
+    clearTimeout(timer);timer=0;zone=-1;held=-1;pendingForward=-1;override=false;touching=false;
+    clearOutgoing();
     settledY=window.scrollY;
     if(!reduced){
       if(mobile.matches)requestAnimationFrame(()=>settlePhone(true));
@@ -140,7 +196,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     addEventListener('resize',()=>{if(!mobile.matches)queue();});
     addEventListener('touchstart',()=>{
       if(!mobile.matches)return;
-      touching=true;clearTimeout(timer);timer=0;
+      touching=true;pendingForward=-1;clearOutgoing();clearTimeout(timer);timer=0;
     },{passive:true});
     const release=event=>{
       if(!mobile.matches||event.touches.length)return;

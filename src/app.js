@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { mountMarquees } from './marquee.mjs';
+import { mountServices } from './services.mjs';
 import { renderRatio, SCROLL_SETTLE_MS } from './render-quality.mjs';
 gsap.registerPlugin(ScrollTrigger);
 
@@ -23,6 +24,7 @@ const thumb=modes.has('thumb');
 const motion=(!thumb&&!reduced.matches)
   ?mountMarquees({hero,word,projects,button:pauseButton})
   :null;
+mountServices(document.querySelector('.services'),{motion,reduced:reduced.matches||thumb});
 reduced.addEventListener('change',()=>location.reload());
 
 if (reduced.matches && !thumb) {

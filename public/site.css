@@ -135,3 +135,41 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   width:var(--poster-width);height:var(--poster-height);max-width:none;
   inset:var(--poster-top) auto auto var(--poster-left);margin:0;object-fit:fill;
 }
+
+/* Scroll study: keep the two marquees and sticky iMac in their existing layers.
+   This transparent foreground is above the model but below the sticky nav. */
+.services{position:relative;z-index:4;pointer-events:none}
+.services-inner{width:min(100%,1440px);margin:auto;padding:clamp(48px,8vh,88px) clamp(24px,6vw,102px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.04fr);align-items:center;column-gap:clamp(45px,11vw,168px)}
+.services-head{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:20px;margin:0 0 28px;color:var(--charcoal)}
+.services-head h2,.service-media figcaption{margin:0;font:500 12px/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.105em;color:var(--clay)}
+.services-head p{margin:0;font-size:14px;background:var(--chalk)}
+.services-list{min-width:0}
+.service-line{position:relative;min-height:114px;padding:5px 0 8px}
+.service-line h3{margin:0;line-height:1}
+.service-line button{appearance:none;background:none;border:0;padding:0 0 3px;color:var(--charcoal);font:600 clamp(26px,4.1vw,56px)/1 "Instrument Sans",sans-serif;letter-spacing:-.065em;display:inline-flex;align-items:center;gap:.24em;cursor:pointer;pointer-events:auto;text-align:left;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--clay),transparent 68%);text-underline-offset:.13em;text-decoration-thickness:1px;transition:color .22s}
+.service-line button[aria-expanded="true"],.service-line button:hover{color:var(--clay)}
+.service-line button:focus-visible{outline:2px solid var(--clay);outline-offset:5px}
+.service-mark{width:.28em;height:.28em;align-self:flex-start;margin-block-start:.2em;position:relative;flex:none;color:var(--clay)}
+.service-mark::before,.service-mark::after{content:"";position:absolute;inset:50% 0 auto;height:1px;background:currentColor}
+.service-mark::after{transform:rotate(90deg);transition:transform .22s}
+.service-line button[aria-expanded="true"] .service-mark::after{transform:rotate(0deg)}
+.service-outcome,.service-note{width:fit-content;margin:6px 0 0;max-width:100%;font-size:14px;line-height:1.32;color:var(--charcoal);background:color-mix(in srgb,var(--chalk),transparent 8%)}
+.service-note{font-size:13px;max-width:39ch;opacity:0;transform:translateY(-5px);visibility:hidden;transition:opacity .23s,transform .29s,visibility 0s .29s}
+.service-note[aria-hidden="false"]{opacity:1;transform:none;visibility:visible;transition-delay:0s}
+.service-media{position:relative;min-width:0;aspect-ratio:1.7;align-self:center}
+.service-media figure{position:absolute;inset:0;margin:0;opacity:0;visibility:hidden;transform:translateY(9px);clip-path:inset(0 0 100% 0);transition:opacity .21s,transform .36s,clip-path .36s cubic-bezier(.2,.7,.2,1),visibility 0s .36s}
+.service-media img{display:block;width:100%;height:calc(100% - 25px);object-fit:cover;border-radius:3px}
+.service-media figcaption{display:inline-block;padding:7px 4px 0 0;background:var(--chalk);color:var(--charcoal);font-size:10px}
+.services[data-active="strategy"] [data-service-image="strategy"],.services[data-active="design"] [data-service-image="design"],.services[data-active="development"] [data-service-image="development"]{opacity:1;visibility:visible;transform:none;clip-path:inset(0);transition-delay:0s}
+@media(max-width:650px){
+  .services-inner{padding:48px 18px;column-gap:10px;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr)}
+  .services-head{margin-bottom:24px;gap:10px}
+  .services-head h2,.services-head p{font-size:11px}
+  .service-line{min-height:112px}
+  .service-line button{font-size:clamp(21px,6.05vw,33px)}
+  .service-outcome{font-size:12px}
+  .service-note{font-size:11px}
+  .service-media{aspect-ratio:.83}
+  .service-media figcaption{font-size:8px;letter-spacing:.075em}
+}
+@media(prefers-reduced-motion:reduce){.services *,.services *::after{transition:none!important}}

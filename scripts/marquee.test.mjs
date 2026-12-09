@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { marqueeCycle, marqueeSpeed, mountMarquees } from '../src/marquee.mjs';
+import { marqueeCycle, marqueeSpeed, phaseForOffset, offscreenPanelCycle, mountMarquees } from '../src/marquee.mjs';
 
 const velocity = ({ duration, offsets }) => (offsets[1] - offsets[0]) * 1000 / duration;
 
@@ -90,7 +90,7 @@ test('mount synchronizes both lanes, keeps resize phase, and hides duplicated pa
   hero.clientWidth = 430;
   projects.firstElementChild.width = 2392;
   resizeCallbacks[0]();
-  assert.ok(Math.abs(projects.animation.currentTime / projects.animation.timing.duration - .75) < 1e-10);
+  assert.ok(Math.abs(projects.animation.currentTime / projects.animation.timing.duration - (1 - 684/2392)) < 1e-10);
   assert.equal(projects.animation.state, 'paused');
 
   events.get('click')();
@@ -101,4 +101,56 @@ test('mount synchronizes both lanes, keeps resize phase, and hides duplicated pa
   document.hidden = true;
   events.get('visibilitychange')();
   assert.equal(projects.animation.state, 'paused');
+});
+
+
+test('resized and wrapped tiles retain the same CSS-pixel offset', () => {
+  for (const direction of [-1, 1]) {
+    for (const [width, x] of [[713, -171.75], [455, -1000.5], [607, -607], [600, -599.25]]) {
+      const phase = phaseForOffset(width, direction, x);
+      const next = direction > 0 ? (phase-1)*width : -phase*width;
+      const tiles = (next-x)/width;
+      assert.ok(Math.abs(tiles-Math.round(tiles)) < 1e-10);
+    }
+  }
+});
+
+
+test('individual text tiles recycle entirely outside the viewport while the visible lane continues', () => {
+  for (const [width,viewport] of [[565,320],[573,440],[420,1363],[1540,1348],[140,390]]) {
+    const count = Math.ceil(viewport/width)+2;
+    const positions = [];
+    for(let i=0;i<count;i++){
+      const tile=offscreenPanelCycle(width,viewport,count,i,-27,-1);
+      assert.ok(tile.offsets[0]+i*width>viewport);
+      assert.ok(tile.offsets[1]+i*width+width<0);
+      assert.ok(Math.abs(velocity(tile)+marqueeSpeed(viewport))<1e-9);
+      positions.push(i*width+tile.offsets[0]+(tile.offsets[1]-tile.offsets[0])*tile.phase);
+    }
+    positions.sort((a,b)=>a-b);
+    assert.ok(positions[0]<=0);
+    assert.ok(positions.at(-1)+width>=viewport);
+    for(let i=1;i<positions.length;i++){
+      assert.ok(Math.abs(positions[i]-positions[i-1]-width)<1e-9);
+    }
+  }
+});
+
+test('right-moving artwork resets beyond both edges, even with fractional card widths', () => {
+  for (const [width,viewport] of [[2508,440],[2861.625,760],[3112.48,1363],[4000.5,1920]]) {
+    const count = Math.ceil(viewport/width)+2;
+    for(const offset of [-viewport*.27,-width*.49,-width+.5,0]){
+      const pos = [];
+      for(let i=0;i<count;i++){
+        const panel=offscreenPanelCycle(width,viewport,count,i,offset,1);
+        assert.ok(panel.offsets[0]+i*width+width<0);
+        assert.ok(panel.offsets[1]+i*width>viewport);
+        assert.ok(Math.abs(velocity(panel)-marqueeSpeed(viewport))<1e-9);
+        pos.push(i*width+panel.offsets[0]+(panel.offsets[1]-panel.offsets[0])*panel.phase);
+      }
+      pos.sort((a,b)=>a-b);
+      assert.ok(pos[0]<=0 && pos.at(-1)+width>=viewport);
+      for(let i=1;i<pos.length;i++)assert.ok(Math.abs(pos[i]-pos[i-1]-width)<1e-8);
+    }
+  }
 });

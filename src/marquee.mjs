@@ -14,9 +14,31 @@ export function marqueeCycle(panelWidth, viewportWidth, direction, initialOffset
   return { duration, repeatCount, offsets, phase: phase ?? defaultPhase };
 }
 
+// Left edge travels in CSS pixels. Re-derive the phase from physical distance on
+// reflow so a resized viewport or rounded period never rewinds the strip.
+export function phaseForOffset(width, direction, offset) {
+  const travel = ((-offset % width) + width) % width;
+  return direction > 0 ? (1 - travel / width) % 1 : travel / width;
+}
+
+const modulo = (n, length) => ((n % length) + length) % length;
+
+// Neither lane resets as a strip. Each copy recycles only after it has
+// entirely cleared the viewport; the active copies keep moving.
+export function offscreenPanelCycle(width, viewport, count, index, offset, direction) {
+  const padding = Math.min(24, width/3);
+  const left = -width-padding;
+  const right = (count-1)*width-padding;
+  const [start,end] = direction > 0 ? [left,right] : [right,left];
+  const length = count*width;
+  const duration = length/marqueeSpeed(viewport)*1000;
+  const distance = modulo((index*width + offset - start)*direction, length);
+  return { offsets: [start-index*width,end-index*width], duration, phase: distance/length };
+}
+
 export function mountMarquees({ hero, word, projects, button }) {
   const lanes = [
-    { track: word, direction: -1 },
+    { track: word, direction: -1, fixedTextPeriod: true },
     { track: projects, direction: 1 }
   ].filter(({ track }) => track?.firstElementChild);
   let paused = false;
@@ -28,28 +50,41 @@ export function mountMarquees({ hero, word, projects, button }) {
   for (const lane of lanes) {
     lane.panel = lane.track.firstElementChild;
     lane.authoredCount = lane.track.children.length;
+    if (lane.fixedTextPeriod) lane.content = lane.panel.querySelector?.('.word-unit');
     const transform = getComputedStyle(lane.track).transform;
     lane.initialOffset = transform === 'none' ? 0 : Math.max(0, -new DOMMatrixReadOnly(transform).m41);
   }
 
   const sync = () => {
-    for (const { animation } of lanes) {
-      if (paused || !visible || document.hidden) animation?.pause();
-      else animation?.play();
+    for (const { animations = [] } of lanes) {
+      for (const animation of animations) {
+        if (paused || !visible || document.hidden) animation.pause();
+        else animation.play();
+      }
     }
   };
+  let fontReady = typeof document.fonts?.load !== 'function';
   const build = () => {
     const viewport = hero.clientWidth;
     if (!viewport) return;
 
     for (const lane of lanes) {
       const { track, panel, direction } = lane;
-      const width = panel.getBoundingClientRect().width;
+      if (lane.fixedTextPeriod && !fontReady) continue;
+      // Exact, integer-width text cells remove subpixel raster drift as Safari
+      // resets to the identical next tile. Measure the content, not the cell.
+      const measured = (lane.content ?? panel).getBoundingClientRect().width;
+      const width = lane.content ? Math.ceil(measured) : measured;
       if (!width || (width === lane.width && viewport === lane.viewport)) continue;
+      if (lane.content) track.style.setProperty('--word-period', `${width}px`);
 
-      const phase = lane.animation && lane.duration
+      const oldPhase = lane.animation && lane.duration
         ? (Number(lane.animation.currentTime) || 0) % lane.duration / lane.duration
         : undefined;
+      const oldX = lane.recycle
+        ? lane.start + direction*oldPhase*lane.width*lane.count
+        : direction > 0 ? (oldPhase-1)*lane.width : -oldPhase*lane.width;
+      const phase = oldPhase === undefined ? undefined : phaseForOffset(width, direction, oldX);
       const cycle = marqueeCycle(width, viewport, direction, lane.initialOffset, phase);
       const panelCount = Math.max(cycle.repeatCount, lane.authoredCount);
       while (track.children.length < panelCount) {
@@ -59,13 +94,31 @@ export function mountMarquees({ hero, word, projects, button }) {
       }
       while (track.children.length > panelCount) track.lastElementChild.remove();
 
-      lane.animation?.cancel();
-      lane.animation = track.animate(
-        cycle.offsets.map(offset => ({ transform: `translateX(${offset}px)` })),
-        { duration: cycle.duration, iterations: Infinity, easing: 'linear' }
-      );
-      lane.animation.currentTime = cycle.phase * cycle.duration;
-      lane.duration = cycle.duration;
+      for (const animation of lane.animations ?? []) animation.cancel();
+      const animate = (target,motion) => {
+        const anim = target.animate(
+          motion.offsets.map(offset => ({ transform: `translate3d(${offset}px,0,0)` })),
+          { duration: motion.duration, iterations: Infinity, easing: 'linear' }
+        );
+        anim.currentTime = motion.phase * motion.duration;
+        return anim;
+      };
+      lane.recycle = typeof panel.animate === 'function';
+      if (lane.recycle) {
+        track.style.transform = 'none';
+        const offset = oldPhase === undefined ? -lane.initialOffset : oldX;
+        const first = offscreenPanelCycle(width,viewport,panelCount,0,offset,direction);
+        lane.start = first.offsets[0];
+        lane.count = panelCount;
+        lane.animations = Array.from(track.children, (tile,i) =>
+          animate(tile, i === 0 ? first : offscreenPanelCycle(width,viewport,panelCount,i,offset,direction))
+        );
+        lane.duration = first.duration;
+      } else {
+        lane.animations = [animate(track,cycle)];
+        lane.duration = cycle.duration;
+      }
+      lane.animation = lane.animations[0];
       lane.width = width;
       lane.viewport = viewport;
     }
@@ -80,7 +133,11 @@ export function mountMarquees({ hero, word, projects, button }) {
   const resize = new ResizeObserver(build);
   resize.observe(hero);
   for (const { panel } of lanes) resize.observe(panel);
-  document.fonts.ready.then(build);
+  if (!fontReady) {
+    const unlockText = () => { fontReady = true; build(); };
+    document.fonts.load('600 16px Instrument').then(unlockText, unlockText);
+  }
+  document.fonts?.ready.then(build);
 
   button.hidden = false;
   button.addEventListener('click', () => {

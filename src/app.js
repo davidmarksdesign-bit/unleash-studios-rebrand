@@ -20,6 +20,12 @@ const word=document.querySelector('.word-track');
 const finePointer=matchMedia('(any-hover: hover) and (any-pointer: fine)');
 const projects=document.querySelector('.project-track');
 const modes=new URLSearchParams(location.search);
+// This review link should reload from the hero, not restore a prior test
+// position. Explicit navigation links and the production URL keep defaults.
+if(modes.has('preview')&&!location.hash){
+  history.scrollRestoration='manual';
+  window.scrollTo({top:0,behavior:'instant'});
+}
 const thumb=modes.has('thumb');
 const stillProbe=!thumb&&modes.get('imac')==='still';
 const motion=(!thumb&&!reduced.matches)
@@ -27,7 +33,7 @@ const motion=(!thumb&&!reduced.matches)
   :null;
 const services=document.querySelector('.services');
 mountServices(services,{
-  motion,reduced:reduced.matches||thumb,isolateDesign:true,onLayoutChange:()=>ScrollTrigger.refresh()
+  motion,reduced:reduced.matches||thumb,onLayoutChange:()=>ScrollTrigger.refresh()
 });
 reduced.addEventListener('change',()=>location.reload());
 

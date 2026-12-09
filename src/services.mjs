@@ -40,7 +40,7 @@ export function phoneFoldPlan(openHeight,closeHeight){
   };
 }
 
-export function mountServices(section,{motion,reduced=false,isolateDesign=false,onLayoutChange=()=>{}}={}) {
+export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{}}={}) {
   if(!section)return;
   const mobile=matchMedia('(max-width: 650px)');
   const rows=[...section.querySelectorAll('.service-line')];
@@ -49,7 +49,7 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
   const media=rows.map(row=>row.querySelector('.service-media'));
   let active=-1,zone=-1,paint=0,override=false,held=-1;
   let timer=0,touching=false,settledY=window.scrollY,forwardPaint=0,pendingForward=-1;
-  let fold=null,visualExit=null,designLock=false,gesture=0,readingGate=null;
+  let fold=null,forwardFloor=-Infinity;
   const placeMedia=()=>{
     rows.forEach((row,i)=>{
       if(!media[i])return;
@@ -80,66 +80,6 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
     settledY=window.scrollY;
     requestAnimationFrame(onLayoutChange);
   };
-  const mayAdvance=()=>{
-    if(!isolateDesign||!readingGate)return true;
-    const freshTouch=gesture===0||gesture!==readingGate.gesture;
-    return freshTouch&&window.scrollY-readingGate.y>=Math.min(84,innerHeight*.10);
-  };
-  const rememberReading=()=>{if(isolateDesign)readingGate={gesture,y:window.scrollY};};
-  const removeVisualExit=()=>{
-    const exit=visualExit;visualExit=null;
-    exit?.remove();
-  };
-  const snapshotExit=(index,nextTop)=>{
-    if(typeof document==='undefined')return null;
-    const body=notes[index]?.querySelector?.('.service-note-body');
-    const rect=body?.getBoundingClientRect?.();
-    if(!rect?.width)return null;
-    const top=Math.max(60,rect.top),bottom=Math.min(nextTop-6,rect.bottom,innerHeight);
-    if(bottom<top+16)return null;
-    const mask=document.createElement('div'),content=document.createElement('div');
-    mask.className='service-test-exit';
-    mask.inert=true;mask.setAttribute('aria-hidden','true');
-    Object.assign(mask.style,{top:top+'px',left:rect.left+'px',width:rect.width+'px',height:bottom-top+'px'});
-    const clone=body.cloneNode(true);
-    clone.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
-    content.className='service-note service-test-exit-content';
-    content.style.top=(rect.top-top)+'px';
-    content.append(clone);mask.append(content);document.body.append(mask);
-    return mask;
-  };
-  const visualForward=(index,top,anchor)=>{
-    const note=notes[index],heading=buttons[index],body=note.querySelector?.('.service-note-body');
-    if(!note?.animate||typeof document==='undefined')return false;
-    removeVisualExit();
-    visualExit=snapshotExit(active,Math.min(top,anchor));
-    section.dataset.designFlip='true';
-    designLock=true;
-    // One actual layout update. Static overflow edges and transform/opacity
-    // then carry the motion, not an animated clip path or a height tween.
-    phoneSwap(index,()=>heading.getBoundingClientRect().top,anchor);
-    rememberReading();
-    if(visualExit){
-      const exit=visualExit,innards=exit.firstElementChild;
-      const displacement=Math.min(130,exit.getBoundingClientRect().height+10);
-      const collapse=innards.animate([
-        {transform:'translate3d(0,0,0)',opacity:1},
-        {transform:'translate3d(0,-'+displacement+'px,0)',opacity:0}
-      ],{duration:340,easing:FOLD_EASE,fill:'both'});
-      collapse.onfinish=()=>{if(visualExit===exit)removeVisualExit();};
-    }
-    const reveal=(body?.animate?body:note).animate([
-      {transform:'translate3d(0,-58px,0)',opacity:0},
-      {transform:'translate3d(0,0,0)',opacity:1}
-    ],{duration:420,easing:FOLD_EASE,fill:'backwards'});
-    reveal.onfinish=()=>{
-      designLock=false;delete section.dataset.designFlip;
-      // Start the reading window when the intro is on screen, after the
-      // browser has consumed any momentum that belonged to this reveal.
-      if(active===index&&readingGate)readingGate.y=window.scrollY;
-    };
-    return true;
-  };
   const clearFold=()=>{
     if(!fold)return;
     const current=fold;fold=null;
@@ -169,7 +109,7 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
     const top=heading.getBoundingClientRect().top;
     // Momentum can continue after the animation ends. Recover from the
     // settled position only, and don't pull visitors back from the footer.
-    const recover=index===rows.length-1&&top<innerHeight*.22
+    const recover=top<innerHeight*.22
       &&rows[index].getBoundingClientRect().bottom>0?innerHeight*.34:null;
     // Resize exactly once after the paired animations. The temporary spacer
     // has offset every lost pixel above the incoming heading until now.
@@ -178,6 +118,7 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
     const offset=heading.getBoundingClientRect().top-target;
     if(Math.abs(offset)>1)window.scrollTo({top:window.scrollY+offset,behavior:'instant'});
     settledY=window.scrollY;
+    forwardFloor=settledY+Math.min(96,innerHeight*.12);
     if(!closeDevelopmentOutsideView())requestAnimationFrame(onLayoutChange);
   };
   const smoothForward=(index,top,anchor)=>{
@@ -215,14 +156,17 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
     reveal.onfinish=()=>{
       if(fold!==state)return;
       state.done=true;
-      if(spacer)waitForQuiet();
-      else if(!touching)finishFold();
+      // With no outgoing panel or recovery offset, cleanup doesn't move
+      // any heading. Don't leave Strategy's completed fold locked until
+      // iOS sends a touch end: the next cue may arrive within that swipe.
+      if(!spacer&&state.anchor===null)finishFold();
+      else waitForQuiet();
     };
     return true;
   };
   const settlePhone=(initial=false)=>{
     timer=0;
-    if(!mobile.matches||reduced||touching||motion?.paused||designLock)return;
+    if(!mobile.matches||reduced||touching||motion?.paused)return;
     if(fold){finishFold();return;}
     const delta=window.scrollY-settledY;
     if(delta>=0&&closeDevelopmentOutsideView())return;
@@ -237,7 +181,7 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
     const caught=direction>0&&pendingForward===active+1&&pendingForward!==held
       &&rows.at(-1).getBoundingClientRect().bottom>0?pendingForward:-1;
     pendingForward=-1;
-    const next=direction>0&&!mayAdvance()?-1
+    const next=active>=0&&direction>0&&window.scrollY<forwardFloor?-1
       :caught>=0?caught:phoneNextService(heads,active,innerHeight,direction,held);
     if(next>=0){
       const heading=buttons[next],top=heads[next].top;
@@ -245,10 +189,10 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
       section.dataset.phoneForward=String(direction>0);
       if(direction>0){
         anchor=forwardHeadingAnchor(top,innerHeight);
-        if(isolateDesign?visualForward(next,top,anchor):smoothForward(next,top,anchor))return;
+        if(smoothForward(next,top,anchor))return;
       }
       phoneSwap(next,()=>heading.getBoundingClientRect().top,anchor);
-      if(direction>0)rememberReading();else readingGate=null;
+      if(direction<0)forwardFloor=-Infinity;
       return;
     }
     if(active<0)return;
@@ -277,16 +221,19 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
   };
   const scanForward=()=>{
     forwardPaint=0;
-    if(fold||designLock||!mobile.matches||motion?.paused||window.scrollY-settledY<PHONE_SCROLL_DEADBAND)return;
+    if(fold||!mobile.matches||motion?.paused||window.scrollY-settledY<PHONE_SCROLL_DEADBAND)return;
     const i=active+1,button=buttons[i];
     if(!button||i===held)return;
     const {top,bottom}=button.getBoundingClientRect();
     const line=innerHeight*(i===0?.55:PHONE_FORWARD_CUE);
-    if(mayAdvance()&&top<=line&&bottom>0){
+    if(top<=line&&bottom>0){
+      // The just-opened panel needs fresh scroll travel, not a fresh touch
+      // event. iOS may keep the same gesture alive through the handoff.
+      if(active>=0&&window.scrollY<forwardFloor)return;
       pendingForward=i;
       // At normal scroll speed the reveal begins at the line, without
       // waiting for release. A fast swipe can still use the settled path.
-      if(top>=innerHeight*.34&&!isolateDesign){
+      if(top>=innerHeight*.34){
         section.dataset.phoneForward='true';
         smoothForward(i,top,top);
       }
@@ -306,7 +253,6 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
         const measure=()=>button.getBoundingClientRect().top,top=measure();
         clearFold();
         phoneSwap(active===i?-1:i,measure,top);
-        if(active>=0)rememberReading();else readingGate=null;
         return;
       }
       if(!reduced)zone=serviceInFocus(rows.map(row=>row.getBoundingClientRect()),innerHeight*.57);
@@ -324,7 +270,7 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
     }else{override=true;setActive(-1);}
   });
   const reset=()=>{
-    clearTimeout(timer);timer=0;zone=-1;held=-1;pendingForward=-1;override=false;touching=false;readingGate=null;
+    clearTimeout(timer);timer=0;zone=-1;held=-1;pendingForward=-1;override=false;touching=false;forwardFloor=-Infinity;
     clearFold();
     settledY=window.scrollY;
     if(!reduced){
@@ -333,7 +279,6 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
     }
   };
   mobile.addEventListener('change',()=>{
-    removeVisualExit();designLock=false;delete section.dataset.designFlip;
     setActive(-1);placeMedia();reset();
     requestAnimationFrame(onLayoutChange);
   });
@@ -342,7 +287,7 @@ export function mountServices(section,{motion,reduced=false,isolateDesign=false,
     addEventListener('resize',()=>{if(!mobile.matches)queue();});
     addEventListener('touchstart',()=>{
       if(!mobile.matches)return;
-      gesture++;touching=true;pendingForward=-1;removeVisualExit();if(fold)fold.anchor=null;clearTimeout(timer);timer=0;
+      touching=true;pendingForward=-1;if(fold)fold.anchor=null;clearTimeout(timer);timer=0;
     },{passive:true});
     const release=event=>{
       if(!mobile.matches||event.touches.length)return;

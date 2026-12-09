@@ -91,6 +91,7 @@ test('phone disclosures keep their single-column reading layout',()=>{
   const js=readFileSync(new URL('../src/services.mjs',import.meta.url),'utf8');
   assert.match(js,/mobile=matchMedia\('\(max-width: 650px\)'\)/);
   assert.match(js,/if\(reduced\|\|motion\?\.paused\)return/);
+  assert.match(css,/html\{overflow-anchor:none\}/);
   assert.match(css,/\.service-note\[aria-hidden="true"\]\{display:none\}/);
   assert.match(css,/\.service-line,\.service-line:not\(:last-child\)\{\s*display:flex;flex-direction:column/);
   assert.match(css,/\.service-media\{display:none;order:1;height:auto;width:100%/);
@@ -107,7 +108,7 @@ function phoneHarness({reduced=false}={},check){
   inject('matchMedia',()=>({matches:true,addEventListener(){}}));
   inject('addEventListener',(name,fn)=>handlers[name]=fn);
   inject('requestAnimationFrame',fn=>tasks.push(fn));
-  inject('window',{scrollBy({top}){offsets.push(top);scrollY+=top;}});
+  inject('window',{get scrollY(){return scrollY;},scrollTo({top}){offsets.push(top-scrollY);scrollY=top;handlers.scroll?.();}});
   const part=attrs=>({attrs:{...attrs},handlers:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,v){this.handlers[k]=v;}});
   const rows=['strategy','design','development'].map((service,i)=>{
     const button=part({'aria-expanded':'false'}), note=part({'aria-hidden':'true'});
@@ -115,7 +116,7 @@ function phoneHarness({reduced=false}={},check){
       const top=650+i*132-scrollY+rows.slice(0,i).reduce((n,r)=>n+(r.button.attrs['aria-expanded']==='true'?700:0),0);
       return {top,bottom:top+132+(button.attrs['aria-expanded']==='true'?700:0)};
     };
-    button.getBoundingClientRect=getBoundingClientRect;
+    button.getBoundingClientRect=()=>{const {top}=getBoundingClientRect();return {top,bottom:top+44};};
     return {dataset:{service},button,note,getBoundingClientRect,querySelector:s=>s==='button'?button:note};
   });
   const section={...part({}),dataset:{active:'none'},querySelectorAll:()=>rows};
@@ -157,8 +158,8 @@ test('mobile tap overrides auto-open until the row leaves view',()=>{
     tap(0);assert.deepEqual(opened(),[]);
     scroll(240);assert.deepEqual(opened(),[]);
     scroll(790);assert.deepEqual(opened(),['design']);
-    scroll(0);assert.deepEqual(opened(),['design']);
-    scroll(-30);assert.deepEqual(opened(),[]);
+    scroll(170);assert.deepEqual(opened(),['strategy']);
+    scroll(-220);assert.deepEqual(opened(),[]);
     scroll(210);assert.deepEqual(opened(),['strategy']);
   });
 });
@@ -178,5 +179,31 @@ test('reduced motion leaves phone services tap-only',()=>{
     scroll(210);assert.deepEqual(opened(),[]);
     tap(1);assert.deepEqual(opened(),['design']);
     scroll(1800);assert.deepEqual(opened(),['design']);
+  });
+});
+
+test('fast mobile scroll catches an incoming heading instead of opening below it',()=>{
+  phoneHarness({},({rows,opened,scroll})=>{
+    scroll(210);assert.deepEqual(opened(),['strategy']);
+    scroll(1540);assert.deepEqual(opened(),['design']);
+    assert.equal(rows[1].getBoundingClientRect().top,480);
+    scroll(303);assert.deepEqual(opened(),['design']);
+    scroll(1690);assert.deepEqual(opened(),['development']);
+    assert.equal(rows[2].getBoundingClientRect().top,480);
+  });
+});
+
+test('reverse scroll from the footer reopens Development, then Design, then Strategy',()=>{
+  phoneHarness({},({rows,opened,scroll})=>{
+    scroll(1800);assert.deepEqual(opened(),[]);
+    scroll(435);assert.deepEqual(opened(),[]);
+    scroll(434);assert.deepEqual(opened(),['development']);
+    assert.equal(rows[2].getBoundingClientRect().top,480);
+    scroll(303);assert.deepEqual(opened(),['development']);
+    scroll(302);assert.deepEqual(opened(),['design']);
+    assert.equal(rows[1].getBoundingClientRect().top,480);
+    scroll(211);assert.deepEqual(opened(),['design']);
+    scroll(210);assert.deepEqual(opened(),['strategy']);
+    assert.equal(rows[0].getBoundingClientRect().top,440);
   });
 });

@@ -214,7 +214,8 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 .service-media figcaption{display:inline-block;padding:7px 4px 0 0;background:var(--chalk);color:var(--charcoal);font-size:10px}
 .services[data-active="strategy"] [data-service-image="strategy"],.services[data-active="design"] [data-service-image="design"],.services[data-active="development"] [data-service-image="development"]{opacity:1;visibility:visible;transform:none;clip-path:inset(0);transition-delay:0s}
 @media(max-width:650px){
-  /* Phone panels open in place, without pinning or changing the reading column. */
+  /* The mobile disclosure owns the scroll correction on panel swaps. */
+  html{overflow-anchor:none}
   .services-inner{padding:48px 20px}
   .services-head{display:block;margin:0 0 22px;background:var(--chalk)}
   .services-head h2{font-size:24px;column-gap:.44em}

@@ -3,6 +3,7 @@
 export const PHONE_SETTLE_MS=125;
 export const PHONE_FORWARD_CUE=.50;
 export const PHONE_OPEN_MS=630, PHONE_CLOSE_MS=560;
+export const PHONE_HANDOFF_LEAD_MS=150;
 const OPEN_EASE='cubic-bezier(.40,0,.23,1)';
 const CLOSE_EASE='cubic-bezier(.40,0,.34,1)';
 const CONTROLLED_SCROLL_MS=145;
@@ -82,6 +83,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       animation.onfinish=null;
       animation.cancel();
     }
+    current.revealWindow.replaceWith(current.revealBody);
   };
   const quietTimer=()=>{
     clearTimeout(timer);timer=0;
@@ -95,13 +97,13 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     const heading=buttons[index];
     const outgoing=notes[active];
     const incoming=notes[index];
-    const revealBody=incoming?.querySelector?.('.service-note-body')??incoming;
+    const revealBody=incoming?.querySelector('.service-note-body');
     const canReveal=animate&&revealBody?.animate&&typeof document!=='undefined';
     const read=measure??(heading?()=>heading.getBoundingClientRect().top:null);
     const before=target??read?.();
     // Capture only the old panel pixels that are still visible. This copy
     // is positioned relative to the new row, outside the normal layout.
-    let exit=null,box=null;
+    let exit=null,box=null,shutter=null,exitCopy=null;
     if(canReveal&&outgoing?.cloneNode&&read){
       const rect=outgoing.getBoundingClientRect();
       box=phoneExitBox(rect,before,nav?.getBoundingClientRect().bottom??0,innerHeight);
@@ -116,7 +118,11 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
         clone.setAttribute('aria-hidden','false');
         clone.classList.add('service-fold-exit-copy');
         clone.style.top=box.offset+'px';
-        exit.append(clone);
+        shutter=document.createElement('div');
+        shutter.className='service-fold-shutter';
+        shutter.append(clone);
+        exit.append(shutter);
+        exitCopy=clone;
       }
     }
     section.dataset.phoneForward=String(!!canReveal);
@@ -127,7 +133,21 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     }
     sampleReset();
     if(canReveal){
-      const state={exit,animations:[]};
+      // Reveal solids behind two nested, moving masks. The inner
+      // translation offsets its mask movement so the text doesn't fly in
+      // from the far end of the panel. All animated properties are transforms.
+      const revealWindow=document.createElement('div');
+      revealWindow.className='service-fold-reveal';
+      incoming.insertBefore(revealWindow,revealBody);
+      revealWindow.append(revealBody);
+      const revealHeight=Math.max(1,Math.ceil(revealWindow.getBoundingClientRect().height));
+      const state={exit,revealWindow,revealBody,animations:[]};
+      const slide=(el,from,to,options)=>{
+        const effect=el.animate([{transform:'translateY('+from+'px)'},{transform:'translateY('+to+'px)'}],
+          {...options,fill:'both'});
+        state.animations.push(effect);
+        return effect;
+      };
       fold=state;
       section.dataset.phoneFolding='true';
       if(exit){
@@ -136,18 +156,14 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
         Object.assign(exit.style,{top:(box.top+actual-before-anchor.top)+'px',
           left:(box.left-anchor.left)+'px',width:box.width+'px',height:box.height+'px'});
         rows[index].append(exit);
-        const close=exit.animate([
-          {transform:'translateY(0px)',opacity:1},
-          {transform:'translateY(-26px)',opacity:0}
-        ],{duration:PHONE_CLOSE_MS,easing:CLOSE_EASE,fill:'forwards'});
+        const timing={duration:PHONE_CLOSE_MS,easing:CLOSE_EASE};
+        slide(exitCopy,0,Math.max(0,box.height-12),timing);
+        const close=slide(shutter,0,-box.height,timing);
         close.onfinish=()=>exit.remove();
-        state.animations.push(close);
       }
-      const reveal=revealBody.animate([
-        {transform:'translateY(-22px)',opacity:0},
-        {transform:'translateY(0px)',opacity:1}
-      ],{duration:PHONE_OPEN_MS,easing:OPEN_EASE});
-      state.animations.push(reveal);
+      const timing={duration:PHONE_OPEN_MS,easing:OPEN_EASE,delay:exit?PHONE_HANDOFF_LEAD_MS:0};
+      slide(revealBody,Math.max(0,revealHeight-10),0,timing);
+      const reveal=slide(revealWindow,-revealHeight,0,timing);
       const start=document.timeline?.currentTime;
       if(Number.isFinite(start))for(const effect of state.animations)effect.startTime=start;
       reveal.onfinish=()=>{

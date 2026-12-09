@@ -2,8 +2,10 @@
 // and the incoming panel are animated; neither animation owns layout.
 export const PHONE_SETTLE_MS=125;
 export const PHONE_FORWARD_CUE=.50;
-export const PHONE_OPEN_MS=390, PHONE_CLOSE_MS=290;
-const FOLD_EASE='cubic-bezier(.25,.62,.25,1)';
+export const PHONE_OPEN_MS=500, PHONE_CLOSE_MS=385;
+const OPEN_EASE='cubic-bezier(.38,0,.24,1)';
+const CLOSE_EASE='cubic-bezier(.42,0,.35,1)';
+const CONTROLLED_SCROLL_MS=145;
 const COVERED='inset(0 0 100% 0)', REVEALED='inset(0 0 0% 0)';
 
 export function serviceInFocus(rows,y) {
@@ -52,7 +54,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   const nav=typeof document!=='undefined'?document.querySelector('.mast'):null;
   let active=-1,zone=-1,paint=0,override=false,held=-1;
   let timer=0,touching=false,sampleY=window.scrollY,sampleTime=-Infinity;
-  let direction=0,travel=0,fast=false,slowSince=null,fold=null;
+  let direction=0,travel=0,fast=false,slowSince=null,slowTravel=0,browseSettled=false,fold=null;
   const placeMedia=()=>{
     rows.forEach((row,i)=>{
       if(!media[i])return;
@@ -87,7 +89,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     if(!touching&&!reduced&&!motion?.paused)timer=setTimeout(settlePhone,PHONE_SETTLE_MS);
   };
   const sampleReset=()=>{
-    sampleY=window.scrollY;direction=0;travel=0;fast=false;slowSince=null;
+    sampleY=window.scrollY;direction=0;travel=0;fast=false;slowSince=null;slowTravel=0;browseSettled=false;
   };
   const phoneSwap=(index,{measure,target,animate=false}={})=>{
     clearTimeout(timer);timer=0;clearFold();
@@ -134,13 +136,17 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
         Object.assign(exit.style,{top:(box.top+actual-before-anchor.top)+'px',
           left:(box.left-anchor.left)+'px',width:box.width+'px',height:box.height+'px'});
         rows[index].append(exit);
-        const close=exit.animate([{clipPath:REVEALED,opacity:1},{clipPath:COVERED,opacity:.86}],
-          {duration:PHONE_CLOSE_MS,easing:FOLD_EASE,fill:'forwards'});
+        const close=exit.animate([
+          {clipPath:REVEALED,transform:'translateY(0px)',opacity:1},
+          {clipPath:COVERED,transform:'translateY(-10px)',opacity:.18}
+        ],{duration:PHONE_CLOSE_MS,easing:CLOSE_EASE,fill:'forwards'});
         close.onfinish=()=>exit.remove();
         state.animations.push(close);
       }
-      const reveal=incoming.animate([{clipPath:COVERED,transform:'translateY(-8px)'},
-        {clipPath:REVEALED,transform:'none'}],{duration:PHONE_OPEN_MS,easing:FOLD_EASE});
+      const reveal=incoming.animate([
+        {clipPath:COVERED,transform:'translateY(-12px)',opacity:.52},
+        {clipPath:REVEALED,transform:'translateY(0px)',opacity:1}
+      ],{duration:PHONE_OPEN_MS,easing:OPEN_EASE});
       state.animations.push(reveal);
       const start=document.timeline?.currentTime;
       if(Number.isFinite(start))for(const effect of state.animations)effect.startTime=start;
@@ -167,7 +173,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
       return;
     }
     if(!initial&&travel<8)return;
-    if(movement>0&&!quiet&&fast)return;
+    if(fast)return;
     if(movement<0&&!quiet)return;
     const heads=buttons.map(button=>button.getBoundingClientRect());
     const next=phoneNextService(heads,active,innerHeight,movement,held);
@@ -180,7 +186,9 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
   function settlePhone(){
     timer=0;
     if(touching||reduced||motion?.paused||fold)return;
-    fast=false;slowSince=null;
+    // Rest after a flick is not a request to open a panel. Leave browse
+    // mode latched; only subsequent controlled scroll travel can rearm it.
+    if(fast){browseSettled=true;slowSince=null;slowTravel=0;}
     if(direction)evaluatePhone(direction,{quiet:true});
     travel=0;
   }
@@ -197,15 +205,18 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     const y=window.scrollY,delta=y-sampleY;
     if(delta===0)return;
     const nextDirection=Math.sign(delta);
-    if(nextDirection!==direction)travel=0;
+    if(nextDirection!==direction){travel=0;slowSince=null;slowTravel=0;}
     direction=nextDirection;travel+=Math.abs(delta);
-    // A flick stays in browse mode through its momentum tail. Only an
-    // actual settled reading position may initiate the next handoff.
     if(phoneFastScroll(delta,time-sampleTime,innerHeight)){
-      fast=true;slowSince=null;
-    }else if(fast){
+      fast=true;browseSettled=false;slowSince=null;slowTravel=0;
+    }else if(fast&&(touching||browseSettled)){
+      // Released-touch momentum cannot rearm the accordion, even as the
+      // velocity tails off. A slow drag, or fresh input after rest, can.
       slowSince??=time;
-      if(time-slowSince>=145){fast=false;slowSince=null;}
+      slowTravel+=Math.abs(delta);
+      if(time-slowSince>=CONTROLLED_SCROLL_MS&&slowTravel>=Math.max(16,innerHeight*.025)){
+        fast=false;browseSettled=false;slowSince=null;slowTravel=0;
+      }
     }
     sampleY=y;sampleTime=time;
     evaluatePhone(direction);
@@ -250,7 +261,7 @@ export function mountServices(section,{motion,reduced=false,onLayoutChange=()=>{
     addEventListener('resize',()=>{if(!mobile.matches)queue();});
     addEventListener('touchstart',()=>{
       if(!mobile.matches)return;
-      touching=true;fast=false;slowSince=null;sampleTime=-Infinity;
+      touching=true;slowSince=null;slowTravel=0;sampleTime=-Infinity;
       clearTimeout(timer);timer=0;
     },{passive:true});
     const release=event=>{

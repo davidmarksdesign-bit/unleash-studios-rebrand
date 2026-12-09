@@ -194,6 +194,11 @@ test('a slow drag starts both sides of the handoff together without a spacer or 
     const [exit,reveal]=animations.slice(-2);
     assert.equal(exit.startTime,reveal.startTime);
     assert.equal(exit.options.duration,PHONE_CLOSE_MS);
+    assert.equal(reveal.options.duration,PHONE_OPEN_MS);
+    assert.match(exit.options.easing,/cubic-bezier\(\.[0-9]+,0,\.[0-9]+,1\)/);
+    assert.match(reveal.options.easing,/cubic-bezier\(\.[0-9]+,0,\.[0-9]+,1\)/);
+    assert.ok(exit.frames[1].opacity<.5);
+    assert.ok(reveal.frames[0].opacity<1);
     assert.ok([...exit.frames,...reveal.frames].every(keyframe=>!('height' in keyframe)));
     frame(PHONE_CLOSE_MS);
     assert.equal(layers.length,0);
@@ -217,14 +222,28 @@ test('a fast consecutive swipe can pass all three headings and reach the footer 
   });
 });
 
-test('a fast flick that stops with Design in view opens Design, not the Strategy heading already passed',()=>{
-  phoneHarness({},({section,scroll,touch,settle,release,frame,rows,offsets})=>{
-    touch();scroll(430,20);
+test('flicking to Development and stopping with it in view never opens it',()=>{
+  phoneHarness({},({section,scroll,touch,settle,release,frame,rows,offsets,tap})=>{
+    touch();scroll(500,20);release();
+    // Slow release momentum also must not rearm anything.
+    for(let i=1;i<=9;i++)scroll(500+i*4,28);
+    assert.equal(rows[2].button.getBoundingClientRect().top,378);
+    settle();frame(PHONE_OPEN_MS);
     assert.equal(section.dataset.active,undefined);
-    release();settle();frame(PHONE_OPEN_MS);
-    assert.equal(section.dataset.active,'design');
-    assert.equal(rows[1].button.getBoundingClientRect().top,352);
     assert.deepEqual(offsets,[]);
+    tap(2);
+    assert.equal(section.dataset.active,'development');
+  });
+});
+
+test('after stopping on a heading, deliberate scroll can rearm the same heading',()=>{
+  phoneHarness({},({section,scroll,touch,settle,release,frame})=>{
+    touch();scroll(524,20);release();settle();
+    assert.equal(section.dataset.active,undefined);
+    touch();
+    for(let i=1;i<=7;i++)scroll(524+i*4,28);
+    frame(PHONE_OPEN_MS);
+    assert.equal(section.dataset.active,'development');
   });
 });
 

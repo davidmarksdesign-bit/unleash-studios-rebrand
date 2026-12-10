@@ -180,7 +180,7 @@ export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=
       }
     }
     const desktopMoves=desktop&&canAnimate&&outgoingIndex>=0?
-      [buttons[outgoingIndex],rows[outgoingIndex].querySelector('.service-outcome'),media[outgoingIndex]]
+      [buttons[outgoingIndex],rows[outgoingIndex].querySelector('.service-card'),media[outgoingIndex]]
         .filter(el=>el?.animate).map(el=>({el,before:el.getBoundingClientRect().top})):[];
     if(desktop)section.dataset.desktopFolding='true';
     else section.dataset.phoneForward=String(!!(canReveal||exit));
@@ -230,6 +230,14 @@ export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=
           {duration:PHONE_OPEN_MS,easing:OPEN_EASE,delay:exit?PHONE_HANDOFF_LEAD_MS:0};
         slide(revealBody,movement*Math.max(0,revealHeight-10),0,timing);
         reveal=slide(revealWindow,-movement*revealHeight,0,timing);
+        const surface=incoming.parentElement?.querySelector('.service-card-surface');
+        if(surface?.animate){
+          // Paint the expanding card without animating document height or moving its subtitle.
+          state.animations.push(surface.animate([
+            {clipPath:'inset(0 0 '+revealHeight+'px round var(--studio-card-radius))'},
+            {clipPath:'inset(0 0 0 round var(--studio-card-radius))'}
+          ],{...timing,fill:'both'}));
+        }
         restoreCopy=revealServiceCopy(gsap,revealBody,{movement,lead:timing.delay,phone:!desktop});
       }
       for(const {el,before} of desktopMoves){

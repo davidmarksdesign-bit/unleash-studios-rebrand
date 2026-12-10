@@ -357,7 +357,7 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   letter-spacing:-.05em;text-wrap:balance;
 }
 .services>.services-inner{padding-block-start:clamp(12rem,36svh,24rem)}
-.services .service-outcome,.services .service-note,.services .service-note-body,.services .service-fold-shutter{border-radius:var(--studio-card-radius)}
+.services .service-fold-shutter{border-radius:var(--studio-card-radius)}
 @media(max-width:650px){
   :root{--studio-section-title:clamp(2.625rem,11.2vw,4.6rem)}
   .services>.services-inner{padding-block-start:clamp(9rem,25svh,14rem)}
@@ -411,8 +411,20 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   .studio-intro p[data-ink-lines]{background:none;color:CanvasText}
 }
 
-/* On desktop the short service description is plain copy, not a second pill. */
-@media(min-width:651px){.services .service-outcome{background:none}}
+/* One paper surface beneath the fixed subtitle and the revealing details. */
+.services{--service-card-fill:color-mix(in srgb,var(--viewport-tone),transparent 8%);--service-card-inset:clamp(.875rem,1.6vw,1.375rem)}
+/* Let the surface extend past the shared text edge without indenting the copy. */
+.services .service-card{position:relative;isolation:isolate;width:100%;max-width:min(100%,34rem);margin-top:.6rem;margin-inline-start:calc(-1 * var(--service-card-inset))}
+.service-card-surface{position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:var(--studio-card-radius);background:var(--service-card-fill)}
+.services .service-card .service-outcome,.services .service-card .service-note{width:100%;max-width:none;margin:0;background:none}
+.services .service-card .service-outcome{padding:.75rem var(--service-card-inset);text-wrap:pretty}
+.services .service-note-body{padding-inline:var(--service-card-inset)}
+.services .service-fold-shutter{background:var(--service-card-fill)}
+.services .service-fold-exit-copy{background:none}
+@media(max-width:650px){
+  .services .service-card{max-width:none;margin-top:.25rem}
+  .services .service-note[aria-hidden="false"] .service-note-body{padding-block-end:1rem}
+}
 
 /* Around Work and the CTA, retain the model shadow without the separate
    viewport halo that can show a hard edge under the exiting sticky scene. */

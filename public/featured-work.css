@@ -69,7 +69,7 @@
   [data-work-stage] .work-belt{display:flex;width:max-content;animation:work-belt-left 34s linear infinite;animation-play-state:paused}
   [data-work-stage]:not([data-work-paused]) .work-marquee[data-work-title] .work-belt{animation-play-state:running}
   .work-belt-group{display:flex;align-items:center;gap:clamp(36px,5vw,76px);padding-right:clamp(36px,5vw,76px);white-space:nowrap;flex:none;text-transform:uppercase;font:700 clamp(70px,10.4vw,164px)/.94 "Instrument Sans",sans-serif;letter-spacing:-.078em;color:var(--charcoal)}
-  .work-belt-star{font-family:"Instrument Sans",Arial,sans-serif;letter-spacing:0;font-size:.59em;color:var(--clay)}
+  .word-star.work-belt-star{margin:0;flex:none}
   [data-work-stage] .work-controls{position:absolute;z-index:2;top:calc(50% + min(18vw,25svh,245px));display:flex;gap:10px;align-items:center;justify-content:center;font:500 .7rem/1 ui-monospace,monospace;color:var(--charcoal)}
   .work-controls button{width:34px;height:34px;border:1px solid var(--line);border-radius:50%;background:var(--chalk);color:inherit;font:inherit;cursor:pointer}
   .work-controls button[aria-disabled=true]{opacity:.38}
@@ -77,4 +77,3 @@
 }
 @keyframes work-belt-left{to{transform:translateX(-50%)}}
 
-.work-belt-star svg{display:block;width:.84em;height:.84em}

@@ -46,6 +46,41 @@ reduced.addEventListener('change',()=>location.reload());
 const paletteEase={duration:.96,ease:'sine.inOut'};
 const intro=document.querySelector('.studio-intro');
 if(intro&&!reduced.matches&&!thumb){
+  const paragraph=intro.querySelector('p');
+  if(paragraph&&CSS.supports('background-clip','text')){
+    intro.dataset.inkSequence='';
+    const range=document.createRange();
+    range.selectNodeContents(paragraph);
+    const measureInk=()=>{
+      const lines=[...range.getClientRects()].filter(r=>r.width>0);
+      if(!lines.length)return;
+      const block=paragraph.getBoundingClientRect();
+      const lineHeight=parseFloat(getComputedStyle(paragraph).lineHeight);
+      const paints=[],positions=[],sizes=[];
+      lines.forEach((line,i)=>{
+        const edge=`clamp(0%,calc((var(--intro-ink,1) * ${lines.length} - ${i}) * 100%),100%)`;
+        paints.push(`linear-gradient(to right,var(--charcoal) max(0%,calc(${edge} - 3%)),transparent ${edge})`);
+        positions.push(`${Math.max(0,line.left-block.left)}px ${i*lineHeight}px`);
+        sizes.push(`${Math.ceil(line.width)+2}px ${lineHeight+1}px`);
+      });
+      paragraph.style.setProperty('--intro-line-paints',paints.join(','));
+      paragraph.style.setProperty('--intro-line-positions',positions.join(','));
+      paragraph.style.setProperty('--intro-line-sizes',sizes.join(','));
+      paragraph.dataset.inkLines='';
+    };
+    const ink={mix:0};
+    let inkPaused=Boolean(motion?.paused);
+    const paintInk=()=>paragraph.style.setProperty('--intro-ink',inkPaused?'1':String(ink.mix));
+    measureInk();
+    const lineObserver=new ResizeObserver(measureInk);
+    lineObserver.observe(paragraph);
+    document.fonts.ready.then(()=>{measureInk();ScrollTrigger.refresh();});
+    gsap.to(ink,{mix:1,ease:'none',onUpdate:paintInk,scrollTrigger:{
+      trigger:intro,start:'top top',end:'bottom bottom',scrub:.16
+    }});
+    motion?.subscribe(value=>{inkPaused=value;paintInk();});
+    paintInk();
+  }
   const wash={mix:0};
   const fade=gsap.to(wash,{...paletteEase,mix:.12,paused:true,
     onUpdate:()=>intro.style.setProperty('--intro-clay',String(wash.mix))});

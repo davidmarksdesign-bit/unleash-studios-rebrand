@@ -456,3 +456,13 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   }
 }
 @media(forced-colors:active){.mast>.nav-frost:first-child{background:Canvas}}
+
+/* Keep all three text links and the call target readable on compact phones. */
+@media(max-width:480px){
+  .mast .nav-frame{font-size:clamp(13px,3.65vw,16.52px)}
+  .nav-links{gap:clamp(8px,2.5vw,12px)}
+}
+@media(max-width:390px){
+  .mast .nav-frame{grid-template-columns:minmax(0,1fr) 36px auto;column-gap:8px}
+  .mast .nav-brand{width:36px}
+}

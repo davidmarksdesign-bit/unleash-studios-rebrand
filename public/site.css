@@ -429,3 +429,30 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 /* Around Work and the CTA, retain the model shadow without the separate
    viewport halo that can show a hard edge under the exiting sticky scene. */
 .model::before{opacity:calc(1 - var(--work-halo-mask,0))}
+
+/* Progressive frost: four feathered passes, no opaque edge below the sticky nav. */
+.mast>.nav-frame{position:relative;z-index:1}
+.mast>.nav-frost{display:none;position:absolute;inset:0 0 auto;height:85px;pointer-events:none;z-index:0}
+.mast>.nav-frost:first-child{display:block;background:linear-gradient(to bottom,rgb(252 250 247 / .68),transparent)}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .mast>.nav-frost{
+    display:block;
+    background:rgb(252 250 247 / .25);
+    -webkit-backdrop-filter:blur(var(--frost-blur));
+    backdrop-filter:blur(var(--frost-blur));
+    -webkit-mask-image:linear-gradient(to top,transparent var(--frost-stop),#000 100%);
+    mask-image:linear-gradient(to top,transparent var(--frost-stop),#000 100%);
+  }
+  .mast>.nav-frost:first-child{background:rgb(252 250 247 / .25);--frost-blur:3px;--frost-stop:70%}
+  .mast>.nav-frost:nth-child(2){--frost-blur:5px;--frost-stop:50%}
+  .mast>.nav-frost:nth-child(3){--frost-blur:7px;--frost-stop:25%}
+  .mast>.nav-frost:nth-child(4){--frost-blur:9px;--frost-stop:0%}
+}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  .mast>.nav-frost{display:none}
+  .mast>.nav-frost:first-child{
+    display:block;height:100%;background:var(--viewport-tone,var(--chalk));
+    -webkit-backdrop-filter:none;backdrop-filter:none;-webkit-mask-image:none;mask-image:none;
+  }
+}
+@media(forced-colors:active){.mast>.nav-frost:first-child{background:Canvas}}

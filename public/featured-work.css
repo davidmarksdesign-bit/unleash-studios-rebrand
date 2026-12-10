@@ -32,7 +32,7 @@
   .work-visual--franklins img{display:block;width:min(79%,265px);height:auto;max-height:78px;object-fit:contain}
 @media(prefers-reduced-motion:reduce){.work-visual{transform:none!important}}
 
-.work-card-arrow,.work-stripe,.work-marquee,.work-tags,.work-controls{display:none}
+.work-card-arrow,.work-stripe,.work-marquee,.work-tags{display:none}
 .featured-work .work-shell{margin:auto}
 @media(min-width:651px){
   .featured-work .work-shell{padding:0 0 72px}
@@ -72,10 +72,6 @@
   [data-work-stage]:not([data-work-paused]) .work-marquee[data-work-title] .work-belt{animation-play-state:running}
   .work-belt-group{display:flex;align-items:center;gap:clamp(36px,5vw,76px);padding-right:clamp(36px,5vw,76px);white-space:nowrap;flex:none;text-transform:uppercase;font:700 clamp(70px,10.4vw,164px)/.94 "Instrument Sans",sans-serif;letter-spacing:-.078em;color:var(--charcoal)}
   .word-star.work-belt-star{margin:0;flex:none}
-  [data-work-stage] .work-controls{position:absolute;z-index:2;top:calc(50% + min(18vw,25svh,245px));display:flex;gap:10px;align-items:center;justify-content:center;font:500 .7rem/1 ui-monospace,monospace;color:var(--charcoal)}
-  .work-controls button{width:34px;height:34px;border:1px solid var(--line);border-radius:50%;background:var(--chalk);color:inherit;font:inherit;cursor:pointer}
-  .work-controls button[aria-disabled=true]{opacity:.38}
-  .work-controls button:focus-visible{outline:2px solid var(--clay);outline-offset:3px}
 }
 @keyframes work-belt-left{to{transform:translateX(-50%)}}
 
@@ -84,8 +80,6 @@
   [data-work-stage] .work-heading{min-height:36svh;padding:52px 20px 0;margin:0}
   [data-work-stage] .work-stage{height:100svh}
   [data-work-stage] .work-perspective{width:min(78vw,59svh,435px);min-width:0;aspect-ratio:1.28;perspective:820px}
-  [data-work-stage] .work-controls{top:calc(50% + min(32vw,24svh,178px) + 12px)}
-  [data-work-stage] .work-controls button{width:44px;height:44px}
   [data-work-stage] .work-stripe{height:clamp(66px,16vw,98px)}
   [data-work-stage] .work-belt-group{font-size:clamp(64px,15vw,94px);gap:29px;padding-right:29px}
 }

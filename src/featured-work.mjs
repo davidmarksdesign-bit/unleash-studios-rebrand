@@ -54,9 +54,10 @@ function mountStage(section,{motion,ScrollTrigger}){
   const track=section.querySelector('.work-track');
   const cards=[...section.querySelectorAll('.work-project')];
   const ribbons=[...section.querySelectorAll('[data-work-marquee]')];
-  const controls=[...section.querySelectorAll('[data-work-step]')];
-  const label=section.querySelector('[data-work-count]');
-  if(!track||cards.length<2||!ScrollTrigger)return;
+  const stage=section.querySelector('.work-stage');
+  if(!track||!stage||cards.length<2||!ScrollTrigger)return;
+  stage.tabIndex=0;
+  stage.setAttribute('aria-describedby','work-keyboard-help');
   let progress=0,target=0,raf=0,previousTime=0,momentum=0;
   let paused=!!motion?.paused,lastActive=-1,lastFaces='',lastTitles='';
   section.dataset.workStage='';
@@ -77,13 +78,11 @@ function mountStage(section,{motion,ScrollTrigger}){
     titles.forEach(([index,y])=>ribbons[index]?.style.setProperty('--work-title-y',y+'%'));
     if(lastActive===active)return;
     const focused=cards.some((card,i)=>i!==active&&card.contains(document.activeElement));
-    if(focused)controls[active===cards.length-1?0:1]?.focus({preventScroll:true});
+    if(focused)stage.focus({preventScroll:true});
     cards.forEach((card,i)=>{
       card.toggleAttribute('data-work-current',i===active);
       card.inert=i!==active;
     });
-    if(label)label.textContent=String(active+1).padStart(2,'0')+' / '+String(cards.length).padStart(2,'0');
-    controls.forEach(btn=>btn.setAttribute('aria-disabled',String(active+Number(btn.dataset.workStep)<0||active+Number(btn.dataset.workStep)>=cards.length)));
     lastActive=active;
   }
   function settle(value){
@@ -108,19 +107,23 @@ function mountStage(section,{motion,ScrollTrigger}){
   paint(0);
   const trigger=ScrollTrigger.create({trigger:track,start:'top top',end:'bottom bottom',onUpdate:follow,onRefresh:self=>settle(self.progress)});
   settle(trigger.progress);
-  function step(e){
-    const next=lastActive+Number(e.currentTarget.dataset.workStep);
-    if(next<0||next>=cards.length)return;
+  function step(event){
+    if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+    const direction=event.key==='ArrowLeft'?-1:event.key==='ArrowRight'?1:0;
+    const next=lastActive+direction;
+    if(!direction||next<0||next>=cards.length)return;
+    event.preventDefault();
     const at=(next+.5)/cards.length;
     window.scrollTo({top:trigger.start+(trigger.end-trigger.start)*at,behavior:paused?'instant':'smooth'});
   }
-  controls.forEach(btn=>btn.addEventListener('click',step));
+  stage.addEventListener('keydown',step);
   function sync(value){paused=value;section.toggleAttribute('data-work-paused',value);settle(trigger.progress);}
   const unsub=motion?.subscribe(sync);
   sync(paused);
   return ()=>{
     unsub?.();cancelAnimationFrame(raf);trigger.kill();
-    controls.forEach(btn=>btn.removeEventListener('click',step));
+    stage.removeEventListener('keydown',step);
+    stage.removeAttribute('tabindex');stage.removeAttribute('aria-describedby');
     cards.forEach(card=>{card.inert=false;card.removeAttribute('data-work-current');card.removeAttribute('data-work-face');});
     ribbons.forEach(ribbon=>{ribbon.removeAttribute('data-work-title');ribbon.style.removeProperty('--work-title-y');});
     delete section.dataset.workStage;delete section.dataset.workPaused;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projectFrame, marqueeFrame, advanceWorkProgress } from '../src/featured-work.mjs';
+import { projectFrame, marqueeFrame, advanceWorkProgress, advanceWorkMomentum } from '../src/featured-work.mjs';
 
 test('three projects have stable reading positions',()=>{
   [0,1,2].forEach(i=>assert.deepEqual(projectFrame((i+.5)/3,3),{active:i,angle:i*180,faces:[i]}));
@@ -60,4 +60,21 @@ test('rapid direction changes reroute the same progress without snapping or over
   assert.ok(a>.35&&a<.9);
   assert.ok(b<a&&b>.07);
   assert.ok(advanceWorkProgress(.3,1,1000,3)-.3<.04);
+});
+test('a fast flick rolls across the intermediate hold, but each edge still swaps on cue',()=>{
+  assert.equal(projectFrame(.51,3).angle,180);
+  const a=projectFrame(.49,3,false,1), b=projectFrame(.51,3,false,1);
+  assert.ok(a.angle<180&&b.angle>180);
+  [1,2].forEach(i=>assert.equal(projectFrame(i/3,3,false,1).angle,i*180-90));
+  assert.equal(projectFrame(1,3,false,1).angle,360);
+  assert.equal(projectFrame(.54,3,true,1).angle,180);
+});
+test('momentum builds from a fast input in either direction and eases to rest',()=>{
+  let m=0;
+  for(let i=0;i<9;i++)m=advanceWorkMomentum(m,-3,16);
+  assert.ok(m>.9&&m<=1);
+  assert.equal(advanceWorkMomentum(0,.4,16),0);
+  let prior=m;
+  for(let i=0;i<50;i++){m=advanceWorkMomentum(m,0,16);assert.ok(m<=prior);prior=m;}
+  assert.equal(m,0);
 });

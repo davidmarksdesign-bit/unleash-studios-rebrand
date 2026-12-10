@@ -3,15 +3,17 @@ const TURN_HALF=.25;
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 
 // One rotor, alternating front/back planes. Scroll decides the angle, never layout.
-export function projectFrame(progress,count,paused=false){
+export function projectFrame(progress,count,paused=false,momentum=0){
   const units=clamp(progress,0,1)*count;
   const nearest=Math.round(units);
   const active=clamp(Math.floor(units),0,count-1);
+  const spin=clamp(units-.5,0,count-1)*180;
+  const mix=angle=>angle+(spin-angle)*(paused?0:clamp(momentum,0,1));
   if(nearest<=0||nearest>=count||Math.abs(units-nearest)>=TURN_HALF||paused)
-    return {active,angle:active*180,faces:[active]};
+    return {active,angle:mix(active*180),faces:[active]};
   const t=clamp((units-nearest+TURN_HALF)/(TURN_HALF*2),0,1);
   const eased=t*t*(3-2*t);
-  return {active,angle:180*(nearest-1+eased),faces:[nearest-1,nearest]};
+  return {active,angle:mix(180*(nearest-1+eased)),faces:[nearest-1,nearest]};
 }
 
 // One clipped stripe, with its rows two stripe-heights apart. Keeping the
@@ -40,18 +42,26 @@ export function advanceWorkProgress(current,target,elapsedMs,count){
   return current+Math.sign(difference)*Math.min(maxStep,eased,magnitude);
 }
 
-function mountDesktop(section,{motion,ScrollTrigger}){
+// A brisk flick carries angular speed through the otherwise flat reading holds.
+export function advanceWorkMomentum(current,speed,elapsedMs){
+  const dt=clamp(elapsedMs,0,32);
+  const target=clamp((Math.abs(speed)-.65)/1.55,0,1);
+  const next=current+(target-current)*(-Math.expm1(-dt/(target>current?38:115)));
+  return target===0&&next<.012?0:next;
+}
+
+function mountStage(section,{motion,ScrollTrigger}){
   const track=section.querySelector('.work-track');
   const cards=[...section.querySelectorAll('.work-project')];
   const ribbons=[...section.querySelectorAll('[data-work-marquee]')];
   const controls=[...section.querySelectorAll('[data-work-step]')];
   const label=section.querySelector('[data-work-count]');
   if(!track||cards.length<2||!ScrollTrigger)return;
-  let progress=0,target=0,raf=0,previousTime=0;
+  let progress=0,target=0,raf=0,previousTime=0,momentum=0;
   let paused=!!motion?.paused,lastActive=-1,lastFaces='',lastTitles='';
   section.dataset.workStage='';
   function paint(p){
-    const {active,angle,faces}=projectFrame(p,cards.length,paused);
+    const {active,angle,faces}=projectFrame(p,cards.length,paused,momentum);
     section.style.setProperty('--work-angle',angle+'deg');
     const key=faces.join(',');
     if(lastFaces!==key){
@@ -77,14 +87,18 @@ function mountDesktop(section,{motion,ScrollTrigger}){
     lastActive=active;
   }
   function settle(value){
-    cancelAnimationFrame(raf);raf=0;target=progress=value;paint(progress);
+    cancelAnimationFrame(raf);raf=0;momentum=0;target=progress=value;paint(progress);
   }
   function animate(time){
     raf=0;
-    progress=advanceWorkProgress(progress,target,time-previousTime,cards.length);
+    const dt=clamp(time-previousTime,0,32);
+    const next=advanceWorkProgress(progress,target,dt,cards.length);
+    const speed=dt>0?(next-progress)*cards.length*1000/dt:0;
+    momentum=advanceWorkMomentum(momentum,speed,dt);
+    progress=next;
     previousTime=time;
     paint(progress);
-    if(progress!==target)raf=requestAnimationFrame(animate);
+    if(progress!==target||momentum>0)raf=requestAnimationFrame(animate);
   }
   function follow(self){
     if(paused){settle(self.progress);return;}
@@ -113,32 +127,10 @@ function mountDesktop(section,{motion,ScrollTrigger}){
     section.style.removeProperty('--work-angle');
   };
 }
-// Scale the visual inside a fixed frame. No card heights or scroll offsets
-// change, and the project links exist even when motion is disabled.
+// Without motion, the same project content remains in normal document flow.
 export function mountFeaturedWork(section,{gsap,motion,ScrollTrigger,reduced=false}={}){
   if(!section||!gsap||reduced)return;
   const media=gsap.matchMedia();
-  media.add('(min-width: 651px) and (prefers-reduced-motion: no-preference)',()=>mountDesktop(section,{motion,ScrollTrigger}));
-  media.add('(max-width: 650px)',()=>{
-    const visuals=[...section.querySelectorAll('[data-work-visual]')];
-    let tweens=[];
-    function sync(paused){
-      tweens.forEach(tween=>tween.revert());
-      tweens=[];
-      if(paused)return;
-      tweens=visuals.map((visual,index)=>gsap.fromTo(visual,
-        {scale:index===0?.88:.76},
-        {scale:1,ease:'none',scrollTrigger:{
-          trigger:visual.parentElement,start:'top 96%',end:'center 52%',scrub:.22
-        }}));
-    }
-    const unsubscribe=motion?.subscribe(sync);
-    sync(!!motion?.paused);
-    return ()=>{
-      unsubscribe?.();
-      tweens.forEach(tween=>tween.revert());
-      tweens=[];
-    };
-  });
+  media.add('(prefers-reduced-motion: no-preference)',()=>mountStage(section,{motion,ScrollTrigger}));
   return ()=>media.revert();
 }

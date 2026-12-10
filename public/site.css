@@ -95,9 +95,9 @@ html{scroll-padding-top:74px}
 /* Both layers share one horizontal position, so the underline tracks the glyph fill. */
 @media(hover:hover) and (pointer:fine) and (forced-colors:none){
   .mast{--nav-hover-ink:color-mix(in srgb,var(--clay),var(--charcoal) calc(var(--page-mint,0%) * .25))}
-  .mast :is(.nav-links a,.nav-services-mobile,.nav-cta):hover{color:var(--nav-hover-ink,var(--clay))}
+  .mast :is(.nav-links a,.nav-work-mobile,.nav-cta):hover{color:var(--nav-hover-ink,var(--clay))}
   @supports (background-clip:text) or (-webkit-background-clip:text){
-    .mast :is(.nav-links a,.nav-services-mobile,.nav-cta){
+    .mast :is(.nav-links a,.nav-work-mobile,.nav-cta){
       background-image:
         linear-gradient(90deg,var(--nav-hover-ink,var(--clay)) 50%,var(--ink) 50%),
         linear-gradient(90deg,var(--nav-hover-ink,var(--clay)) 50%,transparent 50%);
@@ -107,11 +107,11 @@ html{scroll-padding-top:74px}
       -webkit-background-clip:text,padding-box;background-clip:text,padding-box;
       -webkit-text-fill-color:transparent;text-decoration:none;
     }
-    .mast :is(.nav-links a,.nav-services-mobile,.nav-cta):hover{
+    .mast :is(.nav-links a,.nav-work-mobile,.nav-cta):hover{
       background-position:0 0,0 calc(50% + .62em);text-decoration:none;
     }
     @media(prefers-reduced-motion:no-preference){
-      .mast :is(.nav-links a,.nav-services-mobile,.nav-cta){transition:background-position .32s cubic-bezier(.25,.65,.35,1)}
+      .mast :is(.nav-links a,.nav-work-mobile,.nav-cta){transition:background-position .32s cubic-bezier(.25,.65,.35,1)}
     }
   }
 }
@@ -469,7 +469,7 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 
 /* Mirror the outer gutters, not the spaces between unequal labels. */
 .mast .nav-right{display:flex;justify-content:flex-end;min-width:0}
-.mast .nav-services-mobile{display:none}
+.mast .nav-work-mobile{display:none}
 @media(max-width:650px){
   .mast{padding-inline:clamp(1rem,7vw,2.125rem)}
   .mast .nav-frame{
@@ -480,10 +480,9 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   .mast .nav-links,.mast .nav-right{
     display:flex;align-items:center;justify-content:space-between;gap:.5rem
   }
-  .mast .nav-links{padding-inline-end:clamp(.375rem,4vw,1rem)}
   .mast .nav-brand{justify-self:center}
-  .mast .nav-links .nav-services-desktop{display:none}
-  .mast .nav-services-mobile{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap}
+  .mast .nav-links .nav-work-desktop{display:none}
+  .mast .nav-work-mobile{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap}
 }
 @media(max-width:360px){
   .mast{padding-inline:clamp(.75rem,5vw,1.125rem)}

@@ -1,0 +1,96 @@
+
+const TURN_HALF=.25;
+const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+
+// One rotor, alternating front/back planes. Scroll decides the angle, never layout.
+export function projectFrame(progress,count,paused=false){
+  const units=clamp(progress,0,1)*count;
+  const nearest=Math.round(units);
+  const active=clamp(Math.floor(units),0,count-1);
+  if(nearest<=0||nearest>=count||Math.abs(units-nearest)>=TURN_HALF||paused)
+    return {active,angle:active*180,faces:[active]};
+  const t=clamp((units-nearest+TURN_HALF)/(TURN_HALF*2),0,1);
+  const eased=t*t*(3-2*t);
+  return {active,angle:180*(nearest-1+eased),faces:[nearest-1,nearest]};
+}
+
+function mountDesktop(section,{motion,ScrollTrigger}){
+  const track=section.querySelector('.work-track');
+  const cards=[...section.querySelectorAll('.work-project')];
+  const ribbons=[...section.querySelectorAll('[data-work-marquee]')];
+  const controls=[...section.querySelectorAll('[data-work-step]')];
+  const label=section.querySelector('[data-work-count]');
+  if(!track||cards.length<2||!ScrollTrigger)return;
+  let paused=!!motion?.paused,lastActive=-1,lastFaces='';
+  section.dataset.workStage='';
+  function paint(p){
+    const {active,angle,faces}=projectFrame(p,cards.length,paused);
+    section.style.setProperty('--work-angle',angle+'deg');
+    const key=faces.join(',');
+    if(lastFaces!==key){
+      cards.forEach((card,i)=>card.toggleAttribute('data-work-face',faces.includes(i)));
+      lastFaces=key;
+    }
+    if(lastActive===active)return;
+    const focused=cards.some((card,i)=>i!==active&&card.contains(document.activeElement));
+    if(focused)controls[active===cards.length-1?0:1]?.focus({preventScroll:true});
+    cards.forEach((card,i)=>{
+      card.toggleAttribute('data-work-current',i===active);
+      card.inert=i!==active;
+    });
+    ribbons.forEach((ribbon,i)=>ribbon.toggleAttribute('data-work-current',i===active));
+    if(label)label.textContent=String(active+1).padStart(2,'0')+' / '+String(cards.length).padStart(2,'0');
+    controls.forEach(btn=>btn.setAttribute('aria-disabled',String(active+Number(btn.dataset.workStep)<0||active+Number(btn.dataset.workStep)>=cards.length)));
+    lastActive=active;
+  }
+  paint(0);
+  const trigger=ScrollTrigger.create({trigger:track,start:'top top',end:'bottom bottom',onUpdate:self=>paint(self.progress),onRefresh:self=>paint(self.progress)});
+  paint(trigger.progress);
+  function step(e){
+    const next=lastActive+Number(e.currentTarget.dataset.workStep);
+    if(next<0||next>=cards.length)return;
+    const at=(next+.5)/cards.length;
+    window.scrollTo({top:trigger.start+(trigger.end-trigger.start)*at,behavior:paused?'instant':'smooth'});
+  }
+  controls.forEach(btn=>btn.addEventListener('click',step));
+  function sync(value){paused=value;section.toggleAttribute('data-work-paused',value);paint(trigger.progress);}
+  const unsub=motion?.subscribe(sync);
+  sync(paused);
+  return ()=>{
+    unsub?.();trigger.kill();
+    controls.forEach(btn=>btn.removeEventListener('click',step));
+    cards.forEach(card=>{card.inert=false;card.removeAttribute('data-work-current');card.removeAttribute('data-work-face');});
+    ribbons.forEach(ribbon=>ribbon.removeAttribute('data-work-current'));
+    delete section.dataset.workStage;delete section.dataset.workPaused;
+    section.style.removeProperty('--work-angle');
+  };
+}
+// Scale the visual inside a fixed frame. No card heights or scroll offsets
+// change, and the project links exist even when motion is disabled.
+export function mountFeaturedWork(section,{gsap,motion,ScrollTrigger,reduced=false}={}){
+  if(!section||!gsap||reduced)return;
+  const media=gsap.matchMedia();
+  media.add('(min-width: 651px) and (prefers-reduced-motion: no-preference)',()=>mountDesktop(section,{motion,ScrollTrigger}));
+  media.add('(max-width: 650px)',()=>{
+    const visuals=[...section.querySelectorAll('[data-work-visual]')];
+    let tweens=[];
+    function sync(paused){
+      tweens.forEach(tween=>tween.revert());
+      tweens=[];
+      if(paused)return;
+      tweens=visuals.map((visual,index)=>gsap.fromTo(visual,
+        {scale:index===0?.88:.76},
+        {scale:1,ease:'none',scrollTrigger:{
+          trigger:visual.parentElement,start:'top 96%',end:'center 52%',scrub:.22
+        }}));
+    }
+    const unsubscribe=motion?.subscribe(sync);
+    sync(!!motion?.paused);
+    return ()=>{
+      unsubscribe?.();
+      tweens.forEach(tween=>tween.revert());
+      tweens=[];
+    };
+  });
+  return ()=>media.revert();
+}

@@ -6,6 +6,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { mountMarquees } from './marquee.mjs';
 import { mountServices } from './services.mjs';
+import { createScrollRotation } from './scroll-rotation.mjs';
 import { renderRatio, holdRenderBuffer, SCROLL_SETTLE_MS } from './render-quality.mjs';
 gsap.registerPlugin(ScrollTrigger);
 
@@ -32,8 +33,10 @@ const motion=(!thumb&&!reduced.matches)
   ?mountMarquees({hero,word,projects,button:pauseButton})
   :null;
 const services=document.querySelector('.services');
+let captureRotationLayout=()=>null;
 mountServices(services,{
-  motion,gsap,reduced:reduced.matches||thumb,onLayoutChange:()=>ScrollTrigger.refresh()
+  motion,gsap,reduced:reduced.matches||thumb,
+  onBeforeLayoutChange:()=>captureRotationLayout(),onLayoutChange:()=>ScrollTrigger.refresh()
 });
 reduced.addEventListener('change',()=>location.reload());
 
@@ -139,6 +142,13 @@ async function start(){
   const shadow=new T.Mesh(new T.PlaneGeometry(2.78,.40),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false}));
   shadow.position.set(.04,-1.01,.10);scene.add(shadow);
   const m={p:0};
+  const scrollEnd=()=>Math.max(1,document.scrollingElement.scrollHeight-innerHeight);
+  const scrollRotation=createScrollRotation(scrollEnd());
+  function syncRotationRange(){
+    const end=scrollEnd();
+    if(end===scrollRotation.end)return;
+    scrollRotation.rebase(scrollY,end,scrollRotation.phaseAt(scrollY));
+  }
   const framing={contact:0};
   const finalRest=new T.Euler(-.085,.27,0);
   // Cache the actual neutral-pose vertices so the landing clears the silhouette,
@@ -306,6 +316,8 @@ async function start(){
     if(t<handoffUntil&&scrollY<=1&&!document.hidden){
       render(0,0,true);
     }else if(!paused&&modelVisible&&!document.hidden){
+      const target=scrollRotation.phaseAt(scrollY);
+      m.p=Math.abs(target-m.p)<.0001?target:T.MathUtils.damp(m.p,target,11,dt);
       if(isMobile()){
         const folding=phoneIsFolding();
         const moving=folding||t-scrollAt<SCROLL_SETTLE_MS||Math.abs(lastModelProgress-m.p)>.0005;
@@ -366,7 +378,13 @@ async function start(){
   },eventOptions);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clearPointer();});
   document.fonts.ready.then(measureLanding);
-  const flip=gsap.to(m,{p:1,ease:'none',scrollTrigger:{start:0,end:'max',scrub:.34}});
+  captureRotationLayout=()=>{
+    const phase=scrollRotation.phaseAt(scrollY);
+    return ()=>scrollRotation.rebase(scrollY,scrollEnd(),phase);
+  };
+  ScrollTrigger.addEventListener('refresh',syncRotationRange);
+  syncRotationRange();
+  m.p=scrollRotation.phaseAt(scrollY);
   const callTheme={progress:0};
   const paintCall=()=>{
     const blend=callTheme.progress;
@@ -392,7 +410,7 @@ async function start(){
     contact:1,ease:'power1.inOut',
     scrollTrigger:{trigger:contact,start:'top bottom',end:'top 38%',scrub:true}
   });
-  const motionTweens=[flip,contactFraming];
+  const motionTweens=[contactFraming];
   function updatePause(value){
     paused=value;
     if(value){
@@ -410,6 +428,8 @@ async function start(){
   canvas.addEventListener('webglcontextlost',()=>{
     for(const tween of motionTweens){tween.scrollTrigger.kill();tween.kill();}
     themeTrigger.kill();contactShift.kill();
+    ScrollTrigger.removeEventListener('refresh',syncRotationRange);
+    captureRotationLayout=()=>null;
     pointerListeners.abort();stopSyncingPause?.();
     delete document.body.dataset.scrollTheme;document.body.style.removeProperty('--page-mint');document.body.style.removeProperty('--mint-opacity');visibility.disconnect();cancelAnimationFrame(raf);
     model.dataset.ready='false';document.body.classList.add('static');

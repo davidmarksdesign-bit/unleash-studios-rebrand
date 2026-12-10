@@ -366,13 +366,16 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 @media(max-width:650px){:root{--studio-section-gap:clamp(8rem,37.5svh,20rem)}}
 
 /* The intro holds the offset type while its paragraph fills one line at a time. */
-.studio-intro{position:relative;z-index:4;isolation:isolate;color:var(--charcoal);background:var(--chalk)}
+.studio-intro{position:relative;color:var(--charcoal)}
+/* Clay is below the model; only the copy sits in the foreground. */
+.scene .model-track{opacity:calc(1 - var(--intro-model-dim,.58) * var(--intro-presence,0))}
+@media(max-width:650px){.scene{--intro-model-dim:.72}}
 .studio-intro::before{
-  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:var(--clay);opacity:var(--intro-clay,.12);
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:color-mix(in srgb,var(--clay) 12%,var(--chalk));opacity:var(--intro-presence,1);
 }
 .studio-intro-inner{
-  position:relative;display:grid;align-content:start;text-align:left;
+  position:relative;z-index:4;display:grid;align-content:start;text-align:left;
   grid-template-columns:minmax(0,35.75fr) minmax(0,60.45fr);column-gap:3.8%;
   width:min(calc(100% - 2 * clamp(1.5rem,2.35vw,3.5rem)),100rem);
   margin-inline:auto;min-height:clamp(37rem,100svh,85rem);padding-top:17.5svh;

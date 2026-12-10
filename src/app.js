@@ -82,9 +82,9 @@ if(intro&&!reduced.matches&&!thumb){
     paintInk();
   }
   const wash={mix:0};
-  const fade=gsap.to(wash,{...paletteEase,mix:.12,paused:true,
-    onUpdate:()=>intro.style.setProperty('--intro-clay',String(wash.mix))});
-  intro.style.setProperty('--intro-clay','0');
+  const paintWash=()=>stage.style.setProperty('--intro-presence',String(wash.mix));
+  const fade=gsap.to(wash,{...paletteEase,mix:1,paused:true,onUpdate:paintWash});
+  paintWash();
   let paused=false,active=null;
   const enter=gsap.delayedCall(.12,()=>fade.play()).pause();
   const sync=trigger=>{

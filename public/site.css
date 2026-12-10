@@ -467,27 +467,27 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 .contact-socials a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 @media(hover:hover){.contact-socials a:hover{background:var(--pine);border-color:var(--pine);color:var(--mint)}}
 
-/* Equal visible gaps between labels rather than equal-width items. */
+/* Mirror the outer gutters, not the spaces between unequal labels. */
 .mast .nav-right{display:flex;justify-content:flex-end;min-width:0}
 .mast .nav-services-mobile{display:none}
 @media(max-width:650px){
+  .mast{padding-inline:clamp(1rem,7vw,2.125rem)}
   .mast .nav-frame{
-    --nav-pair-gap:clamp(.75rem,4.35vw,1.125rem);
     grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);
     column-gap:7px;
     font-size:clamp(.8125rem,3.6vw,1.0325rem);
   }
-  .mast .nav-links,.mast .nav-right{display:flex;align-items:center;gap:var(--nav-pair-gap)}
-  .mast .nav-links{justify-content:flex-end}
-  .mast .nav-right{justify-content:flex-start}
+  .mast .nav-links,.mast .nav-right{
+    display:flex;align-items:center;justify-content:space-between;gap:.5rem
+  }
+  .mast .nav-links{padding-inline-end:clamp(.375rem,4vw,1rem)}
   .mast .nav-brand{justify-self:center}
   .mast .nav-links .nav-services-desktop{display:none}
   .mast .nav-services-mobile{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap}
 }
 @media(max-width:360px){
-  .mast{padding-inline:10px}
+  .mast{padding-inline:clamp(.75rem,5vw,1.125rem)}
   .mast .nav-frame{
-    --nav-pair-gap:clamp(.625rem,3.35vw,.75rem);
     grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);
     column-gap:6px;
     font-size:clamp(.75rem,3.82vw,.8125rem);

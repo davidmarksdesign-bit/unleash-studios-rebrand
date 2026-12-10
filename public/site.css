@@ -372,7 +372,10 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 /* The intro holds the offset type while its paragraph fills one line at a time. */
 .studio-intro{position:relative;color:var(--charcoal)}
 /* Clay is below the model; only the copy sits in the foreground. */
-.scene .model-track{opacity:calc(1 - var(--intro-model-dim,.58) * var(--intro-presence,0))}
+.scene .model-track{
+  opacity:calc((1 - var(--intro-model-dim,.58) * var(--intro-presence,0)) *
+    (1 - var(--work-hide-model,0) * (1 - var(--work-return-model,0))));
+}
 @media(max-width:650px){.scene{--intro-model-dim:.72}}
 .studio-intro-inner{
   position:relative;z-index:4;display:grid;align-content:start;text-align:left;

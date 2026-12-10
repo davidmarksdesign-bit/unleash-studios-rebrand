@@ -39,7 +39,19 @@ mountServices(services,{
   motion,gsap,reduced:reduced.matches||thumb,
   onBeforeLayoutChange:()=>captureRotationLayout(),onLayoutChange:()=>ScrollTrigger.refresh()
 });
-mountFeaturedWork(document.querySelector('#featured-work'),{motion,gsap,ScrollTrigger,reduced:reduced.matches||thumb});
+const work=document.querySelector('#featured-work');
+mountFeaturedWork(work,{motion,gsap,ScrollTrigger,reduced:reduced.matches||thumb});
+if(work&&!thumb&&!reduced.matches){
+  // Feather the model itself, not an opaque sheet over its canvas and halo.
+  const mask=(property,start,end)=>{
+    const state={mix:0};
+    gsap.to(state,{mix:1,ease:'sine.inOut',
+      scrollTrigger:{trigger:work,start,end,scrub:true},
+      onUpdate:()=>stage.style.setProperty(property,String(state.mix))});
+  };
+  mask('--work-hide-model','top 85%','top 52%');
+  mask('--work-return-model','bottom 42%','bottom 6%');
+}
 reduced.addEventListener('change',()=>location.reload());
 
 // As at Contact, scroll picks a palette; time carries it through the ease.

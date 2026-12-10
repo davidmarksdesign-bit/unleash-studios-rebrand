@@ -92,7 +92,7 @@ export function revealServiceCopy(gsap,body,{movement=1,lead=0,phone=false}={}){
   return restore;
 }
 
-export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=()=>{}}={}){
+export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=()=>{},onBeforeLayoutChange=()=>null}={}){
   if(!section)return;
   const mobile=matchMedia('(max-width: 650px)');
   const rows=[...section.querySelectorAll('.service-line')];
@@ -184,11 +184,13 @@ export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=
         .filter(el=>el?.animate).map(el=>({el,before:el.getBoundingClientRect().top})):[];
     if(desktop)section.dataset.desktopFolding='true';
     else section.dataset.phoneForward=String(!!(canReveal||exit));
+    const finishLayout=onBeforeLayoutChange();
     setActive(index);
     if(read){
       const shift=read()-before;
       if(Math.abs(shift)>1)window.scrollTo({top:window.scrollY+shift,behavior:'instant'});
     }
+    finishLayout?.();
     if(desktop)desktopY=window.scrollY;
     else sampleReset();
     if(canReveal||exit){
@@ -384,7 +386,8 @@ export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=
   };
   mobile.addEventListener('change',()=>{
     if(paint){cancelAnimationFrame(paint);paint=0;}
-    setActive(-1);placeMedia();reset();
+    const finishLayout=onBeforeLayoutChange();
+    setActive(-1);placeMedia();finishLayout?.();reset();
     requestAnimationFrame(onLayoutChange);
   });
   if(!reduced){

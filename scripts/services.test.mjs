@@ -513,3 +513,38 @@ test('production passes the existing GSAP instance into Services',()=>{
   const app=readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
   assert.match(app,/mountServices\(services,\{\s*motion,gsap,reduced:/);
 });
+
+test('mobile Featured Work keeps three direct project links in normal document flow',()=>{
+  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8').split('id="featured-work"')[1].split('</section>')[0];
+  const css=readFileSync(new URL('../public/featured-work.css',import.meta.url),'utf8');
+  assert.deepEqual([...html.matchAll(/class="work-project-link" href="([^"]+)"/g)].map(([,url])=>url),[
+    'https://careerclarity.work/','https://elcano.work/','https://franklins-redesign.vercel.app/'
+  ]);
+  assert.equal([...html.matchAll(/data-work-visual/g)].length,3);
+  assert.doesNotMatch(html,/aria-expanded|aria-hidden="false" inert|<button/);
+  assert.match(css,/\.featured-work\{display:none\}\s+@media\(max-width:650px\)\{/);
+  assert.match(css,/\.work-frame\{position:relative;aspect-ratio:2\.15/);
+  assert.match(css,/\.work-visual\{position:absolute;inset:0/);
+});
+
+test('project growth targets only the visual and pause restores the still state',async()=>{
+  const {mountFeaturedWork}=await import('../src/featured-work.mjs');
+  const visuals=[1,2,3].map(i=>({id:i,parentElement:{id:'fixed '+i}}));
+  const section={querySelectorAll:()=>visuals};
+  let listener,cleanup,unsubscribed=false;
+  const calls=[],reverted=[];
+  const gsap={matchMedia:()=>({
+    add(q,fn){assert.equal(q,'(max-width: 650px)');cleanup=fn()},
+    revert(){cleanup()}
+  }),fromTo(el,from,to){calls.push({el,from,to});const index=calls.length;return {revert:()=>reverted.push(index)}}};
+  const motion={paused:false,subscribe(fn){listener=fn;return()=>{unsubscribed=true}}};
+  const release=mountFeaturedWork(section,{gsap,motion});
+  assert.deepEqual(calls.map(c=>c.from.scale),[.88,.76,.76]);
+  assert.ok(calls.every(({el,to})=>to.scale===1&&to.scrollTrigger.trigger===el.parentElement));
+  assert.ok(calls.every(({to})=>!('height' in to)&&!('y' in to)));
+  listener(true);assert.deepEqual(reverted,[1,2,3]);
+  listener(false);assert.equal(calls.length,6);
+  release();assert.deepEqual(reverted,[1,2,3,4,5,6]);assert.ok(unsubscribed);
+  assert.equal(mountFeaturedWork(section,{gsap,motion,reduced:true}),undefined);
+  assert.equal(calls.length,6);
+});

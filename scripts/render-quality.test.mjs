@@ -30,3 +30,26 @@ test('a fold holds the current buffer, except for a real resize or first render'
   assert.equal(holdRenderBuffer({folding:true,currentRatio:0}),false);
   assert.equal(holdRenderBuffer({folding:false,currentRatio:1.35}),false);
 });
+
+test('accordion open, replacement and close do not reverse the model phase',async()=>{
+  const {createScrollRotation}=await import('../src/scroll-rotation.mjs');
+  const rotation=createScrollRotation(2600);
+  for(const [before,after,end] of [[1300,1530,3250],[1660,1150,2850],[1550,1275,2600]]){
+    const phase=rotation.phaseAt(before);
+    rotation.rebase(after,end,phase);
+    assert.equal(rotation.phaseAt(after),phase);
+    assert.ok(rotation.phaseAt(after+25)>phase);
+    assert.ok(rotation.phaseAt(after-25)<phase);
+    assert.equal(rotation.phaseAt(0),0);
+    assert.equal(rotation.phaseAt(end),1);
+  }
+});
+test('an upward accordion handoff preserves the phase across tail compensation',async()=>{
+  const {createScrollRotation}=await import('../src/scroll-rotation.mjs');
+  const rotation=createScrollRotation(2900);
+  const phase=rotation.phaseAt(1700);
+  rotation.rebase(2200,3430,phase);
+  assert.equal(rotation.phaseAt(2200),phase);
+  assert.ok(rotation.phaseAt(2199)<phase);
+  assert.ok(rotation.phaseAt(2201)>phase);
+});

@@ -6,6 +6,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { mountMarquees } from './marquee.mjs';
 import { mountServices } from './services.mjs';
+import { mountFeaturedWork } from './featured-work.mjs';
 import { createScrollRotation } from './scroll-rotation.mjs';
 import { renderRatio, holdRenderBuffer, SCROLL_SETTLE_MS } from './render-quality.mjs';
 gsap.registerPlugin(ScrollTrigger);
@@ -38,6 +39,7 @@ mountServices(services,{
   motion,gsap,reduced:reduced.matches||thumb,
   onBeforeLayoutChange:()=>captureRotationLayout(),onLayoutChange:()=>ScrollTrigger.refresh()
 });
+mountFeaturedWork(document.querySelector('#featured-work'),{motion,gsap,ScrollTrigger,reduced:reduced.matches||thumb});
 reduced.addEventListener('change',()=>location.reload());
 
 // As at Contact, scroll picks a palette; time carries it through the ease.

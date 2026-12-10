@@ -114,9 +114,26 @@ function mountPalette(trigger,{start,end,delay=0,paint}){
 }
 const root=document.documentElement;
 if(!thumb){
+  // iOS can paint the area above the page with theme-color rather than CSS.
+  // Use the same sRGB blend as the page (including the 12% Clay wash).
+  const browserTint=document.querySelector('meta[name="theme-color"]');
+  const colors=getComputedStyle(root);
+  const parseBrandHex=name=>colors.getPropertyValue(name).trim().slice(1).match(/.{2}/g).map(v=>parseInt(v,16));
+  const chalk=parseBrandHex('--chalk'),clay=parseBrandHex('--clay'),mint=parseBrandHex('--mint');
+  let clayStep=0,mintStep=0;
+  const paintBrowserTint=()=>{
+    if(!browserTint)return;
+    const bytes=chalk.map((base,i)=>{
+      const wash=base+(clay[i]-base)*.12*clayStep;
+      return Math.round(wash+(mint[i]-wash)*mintStep).toString(16).padStart(2,'0');
+    });
+    const next='#'+bytes.join('');
+    if(browserTint.content!==next)browserTint.content=next;
+  };
   if(intro)mountPalette(intro,{start:'top 66%',end:'bottom 32%',delay:.12,
     paint:mix=>{
       root.style.setProperty('--page-clay',`${mix*100}%`);
+      clayStep=mix;paintBrowserTint();
       if(!reduced.matches)stage.style.setProperty('--intro-presence',String(mix));
     }});
   // The shorter poster/reduced-motion CTA may never reach 30% of the viewport.
@@ -125,6 +142,7 @@ if(!thumb){
   mountPalette(contact,{start:mintStart,end:()=>ScrollTrigger.maxScroll(window)+1,
     paint:mix=>{
       root.style.setProperty('--page-mint',`${mix*100}%`);
+      mintStep=mix;paintBrowserTint();
       document.body.dataset.scrollTheme=mix.toFixed(3);
     }});
 }

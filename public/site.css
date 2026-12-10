@@ -69,7 +69,7 @@
   --viewport-tone:color-mix(in srgb,color-mix(in srgb,var(--chalk),var(--clay-wash) var(--page-clay,0%)),var(--mint) var(--page-mint,0%));
   background:var(--viewport-tone);
 }
-body{background:transparent;isolation:isolate}
+body{background:var(--viewport-tone);isolation:isolate}
 :is(.hero,.call,.scene #notes){background:transparent}
 :is(.hero,.scene #notes){border-color:transparent}
 .model::before{content:"";position:absolute;inset:0;pointer-events:none;
@@ -185,7 +185,7 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 .service-mark::before,.service-mark::after{content:"";position:absolute;inset:50% 0 auto;height:1px;background:currentColor}
 .service-mark::after{transform:rotate(90deg);transition:transform .22s}
 .service-line button[aria-expanded="true"] .service-mark::after{transform:rotate(0deg)}
-.service-outcome,.service-note{width:fit-content;margin:9px 0 0;max-width:100%;font-size:clamp(14px,1.35vw,17px);line-height:1.3;font-weight:550;color:var(--charcoal);background:color-mix(in srgb,var(--chalk),transparent 8%)}
+.service-outcome,.service-note{width:fit-content;margin:9px 0 0;max-width:100%;font-size:clamp(14px,1.35vw,17px);line-height:1.3;font-weight:550;color:var(--charcoal);background:color-mix(in srgb,var(--viewport-tone),transparent 8%)}
 .service-note{margin-top:6px;font-size:14px;line-height:1.42;font-weight:400;max-width:38ch;opacity:0;transform:translateY(-5px);visibility:hidden;transition:opacity .23s,transform .29s,visibility 0s .29s}
 .service-note[aria-hidden="false"]{opacity:1;transform:none;visibility:visible;transition-delay:0s}
 .service-note{max-width:48ch;margin-top:14px}
@@ -214,14 +214,14 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 .service-media{position:relative;min-width:0;height:0;grid-column:2;grid-row:1;align-self:center}
 .service-media figure{position:absolute;inset:0 0 auto;width:100%;max-height:min(58svh,430px);aspect-ratio:var(--services-photo-ratio);translate:0 calc(-50% + 12.5px);margin:0;opacity:0;visibility:hidden;transform:translateY(9px);clip-path:inset(0 0 100% 0);transition:opacity .21s,transform .36s,clip-path .36s cubic-bezier(.2,.7,.2,1),visibility 0s .36s}
 .service-media img{display:block;width:100%;height:calc(100% - 25px);object-fit:cover;border-radius:var(--studio-card-radius)}
-.service-media figcaption{display:inline-block;padding:7px 4px 0 0;background:var(--chalk);color:var(--charcoal);font-size:10px}
+.service-media figcaption{display:inline-block;padding:7px 4px 0 0;background:var(--viewport-tone);color:var(--charcoal);font-size:10px}
 .services[data-active="strategy"] [data-service-image="strategy"],.services[data-active="design"] [data-service-image="design"],.services[data-active="development"] [data-service-image="development"]{opacity:1;visibility:visible;transform:none;clip-path:inset(0);transition-delay:0s}
 @media(max-width:650px){
   .services-inner{padding:48px 20px}
   .services-head{display:block;margin:0 0 22px}
     .service-line,.service-line:not(:last-child){
     display:flex;flex-direction:column;min-height:0;padding:11px 0 17px;
-    margin:0 0 10px;border-top:1px solid var(--line);background:var(--chalk);
+    margin:0 0 10px;border-top:1px solid var(--line);background:var(--viewport-tone);
   }
   .service-line:not(:last-child):has(button[aria-expanded="false"]){margin-bottom:calc(10px + 1rem)}
   .service-line:last-child{margin-bottom:0;border-bottom:1px solid var(--line)}
@@ -261,7 +261,7 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 }
 @media(max-width:650px){
   .service-fold-exit{position:absolute;z-index:2;pointer-events:none;overflow:hidden}
-  .service-fold-shutter{position:relative;width:100%;height:100%;overflow:hidden;background:var(--chalk)}
+  .service-fold-shutter{position:relative;width:100%;height:100%;overflow:hidden;background:var(--viewport-tone)}
   .service-fold-reveal{min-height:0;overflow:hidden}
   .service-fold-exit .service-fold-exit-copy{position:absolute;left:0;width:100%;margin:0}
   .service-fold-exit .service-media{display:block}
@@ -304,7 +304,7 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 @media(min-width:651px) and (prefers-reduced-motion:no-preference){
   html:has(.services[data-desktop-folding="true"]){overflow-anchor:none}
   .service-fold-exit{position:absolute;z-index:2;pointer-events:none;overflow:hidden}
-  .service-fold-shutter{position:relative;width:100%;height:100%;overflow:hidden;background:var(--chalk)}
+  .service-fold-shutter{position:relative;width:100%;height:100%;overflow:hidden;background:var(--viewport-tone)}
   .service-fold-reveal{min-height:0;overflow:hidden}
   .service-fold-exit .service-fold-exit-copy{position:absolute;left:0;width:100%;margin:0}
 }

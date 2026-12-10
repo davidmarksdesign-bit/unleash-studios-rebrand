@@ -214,7 +214,7 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 .services[data-active="strategy"] [data-service-image="strategy"],.services[data-active="design"] [data-service-image="design"],.services[data-active="development"] [data-service-image="development"]{opacity:1;visibility:visible;transform:none;clip-path:inset(0);transition-delay:0s}
 @media(max-width:650px){
   .services-inner{padding:48px 20px}
-  .services-head{display:block;margin:0 0 22px;background:var(--chalk)}
+  .services-head{display:block;margin:0 0 22px}
     .service-line,.service-line:not(:last-child){
     display:flex;flex-direction:column;min-height:0;padding:11px 0 17px;
     margin:0 0 10px;border-top:1px solid var(--line);background:var(--chalk);
@@ -410,3 +410,6 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 @media(forced-colors:active),print{
   .studio-intro p[data-ink-lines]{background:none;color:CanvasText}
 }
+
+/* On desktop the short service description is plain copy, not a second pill. */
+@media(min-width:651px){.services .service-outcome{background:none}}

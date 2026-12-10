@@ -75,14 +75,11 @@ if(intro&&!reduced.matches&&!thumb){
     const lineObserver=new ResizeObserver(measureInk);
     lineObserver.observe(paragraph);
     document.fonts.ready.then(()=>{measureInk();ScrollTrigger.refresh();});
-    gsap.matchMedia().add({phone:'(max-width:650px)',always:'all'},({conditions})=>{
-      const phone=conditions.phone;
-      // Blend in a soft start and finish without accelerating hard through the middle.
-      const phoneEase=t=>.55*t+.45*t*t*(3-2*t);
-      gsap.to(ink,{mix:1,ease:phone?phoneEase:'none',onUpdate:paintInk,scrollTrigger:{
-        trigger:intro,start:'top top',end:'bottom bottom',scrub:phone ? .78 : .16
-      }});
-    });
+    // A soft start and finish, with a near-constant pace through the middle.
+    const inkEase=t=>.55*t+.45*t*t*(3-2*t);
+    gsap.to(ink,{mix:1,ease:inkEase,onUpdate:paintInk,scrollTrigger:{
+      trigger:intro,start:'top top',end:'bottom bottom',scrub:.78
+    }});
     motion?.subscribe(value=>{inkPaused=value;paintInk();});
     paintInk();
   }

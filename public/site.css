@@ -413,7 +413,8 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 
 /* One paper surface beneath the fixed subtitle and the revealing details. */
 .services{--service-card-fill:color-mix(in srgb,var(--viewport-tone),transparent 8%);--service-card-inset:clamp(.875rem,1.6vw,1.375rem)}
-.services .service-card{position:relative;isolation:isolate;max-width:min(100%,34rem);margin-top:.6rem}
+/* Let the surface extend past the shared text edge without indenting the copy. */
+.services .service-card{position:relative;isolation:isolate;width:100%;max-width:min(100%,34rem);margin-top:.6rem;margin-inline-start:calc(-1 * var(--service-card-inset))}
 .service-card-surface{position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:var(--studio-card-radius);background:var(--service-card-fill)}
 .services .service-card .service-outcome,.services .service-card .service-note{width:100%;max-width:none;margin:0;background:none}
 .services .service-card .service-outcome{padding:.75rem var(--service-card-inset);text-wrap:pretty}

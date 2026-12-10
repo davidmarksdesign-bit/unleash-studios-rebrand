@@ -27,6 +27,19 @@ export function marqueeFrame(progress,count,paused=false){
   return [[edge-1,-travel],[edge,204-travel]];
 }
 
+
+// Keep tiny wheel/trackpad moves responsive; meter larger jumps across
+// multiple rendered frames. One playhead controls both card and title.
+export function advanceWorkProgress(current,target,elapsedMs,count){
+  const dt=clamp(elapsedMs,0,32);
+  const difference=target-current;
+  const magnitude=Math.abs(difference);
+  const maxStep=dt*.0032/count;
+  if(magnitude<=Math.min(.0035,maxStep))return target;
+  const eased=magnitude*(-Math.expm1(-dt/48));
+  return current+Math.sign(difference)*Math.min(maxStep,eased,magnitude);
+}
+
 function mountDesktop(section,{motion,ScrollTrigger}){
   const track=section.querySelector('.work-track');
   const cards=[...section.querySelectorAll('.work-project')];
@@ -34,6 +47,7 @@ function mountDesktop(section,{motion,ScrollTrigger}){
   const controls=[...section.querySelectorAll('[data-work-step]')];
   const label=section.querySelector('[data-work-count]');
   if(!track||cards.length<2||!ScrollTrigger)return;
+  let progress=0,target=0,raf=0,previousTime=0;
   let paused=!!motion?.paused,lastActive=-1,lastFaces='',lastTitles='';
   section.dataset.workStage='';
   function paint(p){
@@ -62,9 +76,24 @@ function mountDesktop(section,{motion,ScrollTrigger}){
     controls.forEach(btn=>btn.setAttribute('aria-disabled',String(active+Number(btn.dataset.workStep)<0||active+Number(btn.dataset.workStep)>=cards.length)));
     lastActive=active;
   }
+  function settle(value){
+    cancelAnimationFrame(raf);raf=0;target=progress=value;paint(progress);
+  }
+  function animate(time){
+    raf=0;
+    progress=advanceWorkProgress(progress,target,time-previousTime,cards.length);
+    previousTime=time;
+    paint(progress);
+    if(progress!==target)raf=requestAnimationFrame(animate);
+  }
+  function follow(self){
+    if(paused){settle(self.progress);return;}
+    target=self.progress;
+    if(!raf&&progress!==target){previousTime=performance.now();raf=requestAnimationFrame(animate);}
+  }
   paint(0);
-  const trigger=ScrollTrigger.create({trigger:track,start:'top top',end:'bottom bottom',onUpdate:self=>paint(self.progress),onRefresh:self=>paint(self.progress)});
-  paint(trigger.progress);
+  const trigger=ScrollTrigger.create({trigger:track,start:'top top',end:'bottom bottom',onUpdate:follow,onRefresh:self=>settle(self.progress)});
+  settle(trigger.progress);
   function step(e){
     const next=lastActive+Number(e.currentTarget.dataset.workStep);
     if(next<0||next>=cards.length)return;
@@ -72,11 +101,11 @@ function mountDesktop(section,{motion,ScrollTrigger}){
     window.scrollTo({top:trigger.start+(trigger.end-trigger.start)*at,behavior:paused?'instant':'smooth'});
   }
   controls.forEach(btn=>btn.addEventListener('click',step));
-  function sync(value){paused=value;section.toggleAttribute('data-work-paused',value);paint(trigger.progress);}
+  function sync(value){paused=value;section.toggleAttribute('data-work-paused',value);settle(trigger.progress);}
   const unsub=motion?.subscribe(sync);
   sync(paused);
   return ()=>{
-    unsub?.();trigger.kill();
+    unsub?.();cancelAnimationFrame(raf);trigger.kill();
     controls.forEach(btn=>btn.removeEventListener('click',step));
     cards.forEach(card=>{card.inert=false;card.removeAttribute('data-work-current');card.removeAttribute('data-work-face');});
     ribbons.forEach(ribbon=>{ribbon.removeAttribute('data-work-title');ribbon.style.removeProperty('--work-title-y');});

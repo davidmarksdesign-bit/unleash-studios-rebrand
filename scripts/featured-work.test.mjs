@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projectFrame, marqueeFrame } from '../src/featured-work.mjs';
+import { projectFrame, marqueeFrame, advanceWorkProgress } from '../src/featured-work.mjs';
 
 test('three projects have stable reading positions',()=>{
   [0,1,2].forEach(i=>assert.deepEqual(projectFrame((i+.5)/3,3),{active:i,angle:i*180,faces:[i]}));
@@ -35,4 +35,29 @@ test('title climbs independently through a fixed-height mask',()=>{
   assert.ok(marqueeFrame(edge+.015,3)[1][1]<102);
   assert.deepEqual(marqueeFrame(.5,3),[[1,0]]);
   assert.deepEqual(marqueeFrame(edge,3,true),[[1,0]]);
+});
+test('a two-project wheel jump renders both turns instead of skipping the middle project',()=>{
+  const read=(start,end)=>{
+    let p=start;
+    const visited=[];
+    let prior=projectFrame(p,3).angle;
+    for(let i=0;i<100&&p!==end;i++){
+      p=advanceWorkProgress(p,end,1000/60,3);
+      const frame=projectFrame(p,3);
+      assert.ok(Math.abs(frame.angle-prior)<31);
+      prior=frame.angle;
+      if(visited.at(-1)!==frame.active)visited.push(frame.active);
+    }
+    assert.equal(p,end);
+    return visited;
+  };
+  assert.deepEqual(read(.1,.9),[0,1,2]);
+  assert.deepEqual(read(.9,.1),[2,1,0]);
+});
+test('rapid direction changes reroute the same progress without snapping or overshooting',()=>{
+  const a=advanceWorkProgress(.35,.9,16,3);
+  const b=advanceWorkProgress(a,.07,16,3);
+  assert.ok(a>.35&&a<.9);
+  assert.ok(b<a&&b>.07);
+  assert.ok(advanceWorkProgress(.3,1,1000,3)-.3<.04);
 });

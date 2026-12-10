@@ -42,6 +42,37 @@ mountServices(services,{
 mountFeaturedWork(document.querySelector('#featured-work'),{motion,gsap,ScrollTrigger,reduced:reduced.matches||thumb});
 reduced.addEventListener('change',()=>location.reload());
 
+// As at Contact, scroll picks a palette; time carries it through the ease.
+const paletteEase={duration:.96,ease:'sine.inOut'};
+const intro=document.querySelector('.studio-intro');
+if(intro&&!reduced.matches&&!thumb){
+  const wash={mix:0};
+  const fade=gsap.to(wash,{...paletteEase,mix:.12,paused:true,
+    onUpdate:()=>intro.style.setProperty('--intro-clay',String(wash.mix))});
+  intro.style.setProperty('--intro-clay','0');
+  let paused=false,active=null;
+  const enter=gsap.delayedCall(.12,()=>fade.play()).pause();
+  const sync=trigger=>{
+    const next=scrollY>=trigger.start&&scrollY<trigger.end;
+    if(paused||next===active)return;
+    active=next;
+    enter.pause(0);
+    if(next)enter.restart(true);
+    else fade.reverse();
+  };
+  const trigger=ScrollTrigger.create({trigger:intro,start:'top 66%',end:'bottom 32%',
+    onToggle:sync,onRefresh:sync});
+  sync(trigger);
+  motion?.subscribe(value=>{
+    if(paused===value)return;
+    paused=value;
+    enter.pause(0);
+    if(value)fade.pause();
+    else{active=null;sync(trigger);}
+  });
+}
+
+
 if (reduced.matches && !thumb) {
   document.body.classList.add('static');
   projects?.parentElement.setAttribute('tabindex','0');
@@ -50,7 +81,7 @@ else if(stillProbe){
   // Same sticky geometry and live accordion, without creating a WebGL canvas.
   model.dataset.diagnostic='still';
   const tint={mix:0};
-  const fade=gsap.to(tint,{mix:1,duration:.96,ease:'sine.inOut',paused:true,
+  const fade=gsap.to(tint,{mix:1,...paletteEase,paused:true,
     onUpdate:()=>document.body.style.setProperty('--mint-opacity',String(tint.mix))});
   const sync=trigger=>{if(!motion?.paused){if(scrollY>=trigger.start)fade.play();else fade.reverse();}};
   ScrollTrigger.create({trigger:contact,start:'top 30%',onEnter:sync,onLeaveBack:sync,onRefresh:sync});
@@ -396,7 +427,7 @@ async function start(){
   };
   // Scroll chooses the target palette. Time, not scroll distance, completes the fade.
   const contactShift=gsap.to(callTheme,{
-    progress:1,duration:.96,ease:'sine.inOut',paused:true,onUpdate:paintCall
+    progress:1,...paletteEase,paused:true,onUpdate:paintCall
   });
   const syncTheme=trigger=>{
     if(paused)return;

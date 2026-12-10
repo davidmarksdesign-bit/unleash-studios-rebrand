@@ -468,28 +468,26 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 @media(hover:hover){.contact-socials a:hover{background:var(--pine);border-color:var(--pine);color:var(--mint)}}
 
 
-/* A little more room around the center mark, without tightening either pair. */
+/* Two equal side frames distribute their intrinsic labels to the logo. */
 .mast .nav-right{display:flex;align-items:center;justify-content:flex-end;min-width:0}
 .mast .nav-work-mobile{display:none}
 @media(max-width:650px){
   .mast{padding-inline:clamp(.875rem,5.5vw,1.75rem)}
   .mast .nav-frame{
-    grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);
-    column-gap:clamp(.625rem,3.3vw,1rem);
+    grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);
+    column-gap:0;
     font-size:clamp(.8125rem,3.6vw,1.0325rem);
   }
   .mast .nav-links,.mast .nav-right{
-    display:flex;align-items:center;justify-content:space-between;gap:.5rem
+    display:flex;align-items:center;justify-content:space-between;gap:.375rem
   }
+  /* Zero-width inner edges let space-between distribute both gaps. */
+  .mast .nav-links::after,.mast .nav-right::before{content:"";flex:0 0 0;pointer-events:none}
   .mast .nav-brand{justify-self:center}
   .mast .nav-links .nav-work-desktop{display:none}
   .mast .nav-work-mobile{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap}
 }
 @media(max-width:360px){
   .mast{padding-inline:.75rem}
-  .mast .nav-frame{
-    grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);
-    column-gap:.625rem;
-    font-size:clamp(.75rem,3.82vw,.8125rem);
-  }
+  .mast .nav-frame{font-size:clamp(.75rem,3.82vw,.8125rem)}
 }

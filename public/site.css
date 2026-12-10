@@ -95,9 +95,9 @@ html{scroll-padding-top:74px}
 /* Both layers share one horizontal position, so the underline tracks the glyph fill. */
 @media(hover:hover) and (pointer:fine) and (forced-colors:none){
   .mast{--nav-hover-ink:color-mix(in srgb,var(--clay),var(--charcoal) calc(var(--page-mint,0%) * .25))}
-  .mast :is(.nav-links a,.nav-work,.nav-cta):hover{color:var(--nav-hover-ink,var(--clay))}
+  .mast :is(.nav-links a,.nav-work-mobile,.nav-cta):hover{color:var(--nav-hover-ink,var(--clay))}
   @supports (background-clip:text) or (-webkit-background-clip:text){
-    .mast :is(.nav-links a,.nav-work,.nav-cta){
+    .mast :is(.nav-links a,.nav-work-mobile,.nav-cta){
       background-image:
         linear-gradient(90deg,var(--nav-hover-ink,var(--clay)) 50%,var(--ink) 50%),
         linear-gradient(90deg,var(--nav-hover-ink,var(--clay)) 50%,transparent 50%);
@@ -107,11 +107,11 @@ html{scroll-padding-top:74px}
       -webkit-background-clip:text,padding-box;background-clip:text,padding-box;
       -webkit-text-fill-color:transparent;text-decoration:none;
     }
-    .mast :is(.nav-links a,.nav-work,.nav-cta):hover{
+    .mast :is(.nav-links a,.nav-work-mobile,.nav-cta):hover{
       background-position:0 0,0 calc(50% + .62em);text-decoration:none;
     }
     @media(prefers-reduced-motion:no-preference){
-      .mast :is(.nav-links a,.nav-work,.nav-cta){transition:background-position .32s cubic-bezier(.25,.65,.35,1)}
+      .mast :is(.nav-links a,.nav-work-mobile,.nav-cta){transition:background-position .32s cubic-bezier(.25,.65,.35,1)}
     }
   }
 }
@@ -467,26 +467,29 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 .contact-socials a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 @media(hover:hover){.contact-socials a:hover{background:var(--pine);border-color:var(--pine);color:var(--mint)}}
 
-/* Mirror the outer gutters, not the spaces between unequal labels. */
-.mast .nav-right{display:flex;align-items:center;justify-content:flex-end;gap:max(28px,3.3333vw);min-width:0}
-.mast .nav-work{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap}
+
+/* A little more room around the center mark, without tightening either pair. */
+.mast .nav-right{display:flex;align-items:center;justify-content:flex-end;min-width:0}
+.mast .nav-work-mobile{display:none}
 @media(max-width:650px){
-  .mast{padding-inline:clamp(1rem,7vw,2.125rem)}
+  .mast{padding-inline:clamp(.875rem,5.5vw,1.75rem)}
   .mast .nav-frame{
     grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);
-    column-gap:7px;
+    column-gap:clamp(.625rem,3.3vw,1rem);
     font-size:clamp(.8125rem,3.6vw,1.0325rem);
   }
   .mast .nav-links,.mast .nav-right{
     display:flex;align-items:center;justify-content:space-between;gap:.5rem
   }
   .mast .nav-brand{justify-self:center}
+  .mast .nav-links .nav-work-desktop{display:none}
+  .mast .nav-work-mobile{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap}
 }
 @media(max-width:360px){
-  .mast{padding-inline:clamp(.75rem,5vw,1.125rem)}
+  .mast{padding-inline:.75rem}
   .mast .nav-frame{
     grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr);
-    column-gap:6px;
+    column-gap:.625rem;
     font-size:clamp(.75rem,3.82vw,.8125rem);
   }
 }

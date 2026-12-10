@@ -16,7 +16,7 @@
    Its fixed nav is outside that stack; Unleash’s mast is in flow. */
 .project-band{
   z-index:1;
-  --project-width:34.96vw;--project-height:26vw;--project-radius:1vw;--project-gap:3.04vw;
+  --project-width:34.96vw;--project-height:26vw;--project-radius:var(--studio-card-radius);--project-gap:3.04vw;
   --reference-stack:44.4vw;--reference-padding:0px;--reference-card-offset:3vw;
   top:calc(max(0px,(100svh - var(--reference-stack) - var(--reference-padding)) / 2)
     + var(--reference-padding) + var(--reference-card-offset) - var(--mast-height));
@@ -27,10 +27,10 @@
 .project-panel figure{flex:none;margin:0;width:var(--project-width);height:var(--project-height);border-radius:var(--project-radius);overflow:hidden;background:var(--mint)}
 .project-panel img{width:100%;height:100%;display:block;object-fit:cover}
 .project-card--oath img{object-position:50% 70%}
-@media(max-width:991px){.project-band{--project-width:52.44vw;--project-height:39vw;--project-radius:1.5vw;--project-gap:4.56vw;--reference-stack:46.6vw;--reference-card-offset:-11.16vw}}
-@media(max-width:767px){.project-band{--project-width:66.424vw;--project-height:49.4vw;--project-radius:1.9vw;--project-gap:5.776vw;--reference-padding:20vw;--reference-card-offset:-22.72vw}}
+@media(max-width:991px){.project-band{--project-width:52.44vw;--project-height:39vw;--project-gap:4.56vw;--reference-stack:46.6vw;--reference-card-offset:-11.16vw}}
+@media(max-width:767px){.project-band{--project-width:66.424vw;--project-height:49.4vw;--project-gap:5.776vw;--reference-padding:20vw;--reference-card-offset:-22.72vw}}
 @media(max-width:650px){.project-track{transform:translateX(-48vw)}}
-@media(max-width:479px){.project-band{--project-width:87.4vw;--project-height:65vw;--project-radius:2.5vw;--project-gap:7.6vw;--reference-card-offset:-40.93vw}}
+@media(max-width:479px){.project-band{--project-width:87.4vw;--project-height:65vw;--project-gap:7.6vw;--reference-card-offset:-40.93vw}}
 @media(prefers-reduced-motion:reduce){
   .project-band{pointer-events:auto;overflow-x:auto;scrollbar-width:thin}
   .project-track{transform:none}
@@ -140,10 +140,8 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
    This transparent foreground is above the model but below the sticky nav. */
 .services{position:relative;z-index:4;pointer-events:none}
 .services-inner{width:min(100%,1440px);margin:auto;padding:clamp(58px,10vh,104px) clamp(24px,6vw,102px);--services-columns:minmax(0,1fr) minmax(0,1.48fr);--services-gap:clamp(32px,6vw,92px);--services-photo-ratio:1.58}
-.services-head{display:flex;align-items:baseline;justify-content:space-between;gap:20px;margin:0 0 clamp(35px,6vh,60px);color:var(--charcoal)}
-.services-head h2{margin:0;display:flex;align-items:baseline;column-gap:.55em;font:600 clamp(21px,2.4vw,32px)/1.06 "Instrument Sans",sans-serif;letter-spacing:-.045em}
-.services-index,.service-media figcaption{margin:0;font:500 12px/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.105em;color:var(--clay)}
-.services-head p{margin:0;font-size:14px;font-weight:400;color:var(--charcoal);background:var(--chalk)}
+.services-head{display:block;text-align:center;margin:0 0 clamp(40px,7svh,84px);color:var(--charcoal)}
+.service-media figcaption{margin:0;font:500 12px/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.105em;color:var(--clay)}
 .services-list,.service-copy{min-width:0}
 .service-line{--service-row-min:clamp(212px,27svh,276px);--service-row-bottom:18px;position:relative;min-height:var(--service-row-min);padding:5px 0 var(--service-row-bottom);display:grid;grid-template-columns:var(--services-columns);column-gap:var(--services-gap)}
 /* Keep the extra space in each reveal's scroll zone instead of adding a dead gap. */
@@ -211,16 +209,13 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
    Offset half the caption height so the image, not the caption, centers on the row. */
 .service-media{position:relative;min-width:0;height:0;grid-column:2;grid-row:1;align-self:center}
 .service-media figure{position:absolute;inset:0 0 auto;width:100%;max-height:min(58svh,430px);aspect-ratio:var(--services-photo-ratio);translate:0 calc(-50% + 12.5px);margin:0;opacity:0;visibility:hidden;transform:translateY(9px);clip-path:inset(0 0 100% 0);transition:opacity .21s,transform .36s,clip-path .36s cubic-bezier(.2,.7,.2,1),visibility 0s .36s}
-.service-media img{display:block;width:100%;height:calc(100% - 25px);object-fit:cover;border-radius:3px}
+.service-media img{display:block;width:100%;height:calc(100% - 25px);object-fit:cover;border-radius:var(--studio-card-radius)}
 .service-media figcaption{display:inline-block;padding:7px 4px 0 0;background:var(--chalk);color:var(--charcoal);font-size:10px}
 .services[data-active="strategy"] [data-service-image="strategy"],.services[data-active="design"] [data-service-image="design"],.services[data-active="development"] [data-service-image="development"]{opacity:1;visibility:visible;transform:none;clip-path:inset(0);transition-delay:0s}
 @media(max-width:650px){
   .services-inner{padding:48px 20px}
   .services-head{display:block;margin:0 0 22px;background:var(--chalk)}
-  .services-head h2{font-size:24px;column-gap:.44em}
-  .services-index{font-size:10px}
-  .services-head p{font-size:14px;margin-top:8px}
-  .service-line,.service-line:not(:last-child){
+    .service-line,.service-line:not(:last-child){
     display:flex;flex-direction:column;min-height:0;padding:11px 0 17px;
     margin:0 0 10px;border-top:1px solid var(--line);background:var(--chalk);
   }
@@ -312,9 +307,7 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 
 /* Desktop Services typography and open-only breathing room. */
 @media(min-width:651px){
-  .services-head h2{font-size:clamp(2rem,2.7vw,2.25rem)}
-  .services-head p{font-size:1rem}
-  .services-index,.service-media figcaption{font-size:.75rem}
+      .service-media figcaption{font-size:.75rem}
   .service-line button{font-size:clamp(1.9rem,4vw,3.75rem)}
   .service-outcome,.service-note .service-deliverable{font-size:1.125rem;line-height:1.45}
   .service-note .service-description{font-size:1.0625rem;line-height:1.55}
@@ -347,4 +340,22 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
     gap:.375rem 1.5rem;
   }
   .service-individual-list li{text-wrap:pretty}
+}
+
+/* Shared studio scales. The radius preserves the hero cards’ existing breakpoints. */
+:root{--studio-card-radius:1vw;--studio-section-title:clamp(3.1rem,11.45vw,9.75rem)}
+@media(max-width:991px){:root{--studio-card-radius:1.5vw}}
+@media(max-width:767px){:root{--studio-card-radius:1.9vw}}
+@media(max-width:479px){:root{--studio-card-radius:2.5vw}}
+:is(.services,.featured-work,.call) .section-title{
+  display:block;margin:0;text-align:center;
+  font:600 var(--studio-section-title)/1.1 "Instrument Sans",sans-serif;
+  letter-spacing:-.05em;text-wrap:balance;
+}
+.services>.services-inner{padding-block-start:clamp(9rem,24svh,16rem)}
+.services .service-note,.services .service-note-body,.services .service-fold-shutter{border-radius:var(--studio-card-radius)}
+@media(max-width:650px){
+  :root{--studio-section-title:clamp(2.625rem,11.2vw,4.6rem)}
+  .services>.services-inner{padding-block-start:clamp(7rem,18svh,10.5rem)}
+  .services .services-head{margin-block-end:clamp(2rem,6svh,3.5rem)}
 }

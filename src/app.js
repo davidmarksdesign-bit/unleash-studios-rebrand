@@ -119,7 +119,10 @@ if(!thumb){
       root.style.setProperty('--page-clay',`${mix*100}%`);
       if(!reduced.matches)stage.style.setProperty('--intro-presence',String(mix));
     }});
-  mountPalette(contact,{start:'top 30%',end:()=>ScrollTrigger.maxScroll(window)+1,
+  // The shorter poster/reduced-motion CTA may never reach 30% of the viewport.
+  const mintStart=()=>Math.min(contact.getBoundingClientRect().top+scrollY-innerHeight*.30,
+    Math.max(0,ScrollTrigger.maxScroll(window)-Math.min(72,innerHeight*.10)));
+  mountPalette(contact,{start:mintStart,end:()=>ScrollTrigger.maxScroll(window)+1,
     paint:mix=>{
       root.style.setProperty('--page-mint',`${mix*100}%`);
       document.body.dataset.scrollTheme=mix.toFixed(3);

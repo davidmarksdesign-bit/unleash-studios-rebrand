@@ -92,7 +92,7 @@ export function revealServiceCopy(gsap,body,{movement=1,lead=0,phone=false}={}){
   return restore;
 }
 
-export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=()=>{},onBeforeLayoutChange=()=>null}={}){
+export function mountServices(section,{motion,gsap,reduced=false,isNavTravel=()=>false,onLayoutChange=()=>{},onBeforeLayoutChange=()=>null}={}){
   if(!section)return;
   const mobile=matchMedia('(max-width: 650px)');
   const rows=[...section.querySelectorAll('.service-line')];
@@ -306,7 +306,7 @@ export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=
   };
   function settlePhone(){
     timer=0;
-    if(touching||reduced||motion?.paused||fold)return;
+    if(touching||reduced||motion?.paused||fold||isNavTravel())return;
     // Rest after a flick is not a request to open a panel. Leave browse
     // mode latched; only subsequent controlled scroll travel can rearm it.
     if(fast){browseSettled=true;slowSince=null;slowTravel=0;}
@@ -315,6 +315,7 @@ export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=
   }
   const sync=()=>{
     paint=0;
+    if(isNavTravel()){desktopY=window.scrollY;return;}
     if(mobile.matches||reduced||motion?.paused||fold)return;
     const y=window.scrollY,delta=y-desktopY;
     if(Math.abs(delta)<2)return;
@@ -336,6 +337,7 @@ export function mountServices(section,{motion,gsap,reduced=false,onLayoutChange=
   };
   const phoneSample=time=>{
     paint=0;
+    if(isNavTravel()){sampleReset();return;}
     if(!mobile.matches||reduced||motion?.paused)return;
     const y=window.scrollY,delta=y-sampleY;
     if(delta===0)return;

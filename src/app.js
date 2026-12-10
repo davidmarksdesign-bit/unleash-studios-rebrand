@@ -33,10 +33,48 @@ const stillProbe=!thumb&&modes.get('imac')==='still';
 const motion=(!thumb&&!reduced.matches)
   ?mountMarquees({hero,word,projects,button:pauseButton})
   :null;
+// Keep the accordion from anchoring the viewport during a nav-requested move.
+let navTravel=0;
+const stopNav=()=>{if(navTravel)cancelAnimationFrame(navTravel);navTravel=0;};
+const anchorY=target=>{
+  const root=document.documentElement,scroller=document.scrollingElement||root;
+  const top=target.getBoundingClientRect().top+scrollY;
+  const padding=parseFloat(getComputedStyle(root).scrollPaddingTop)||0;
+  const margin=parseFloat(getComputedStyle(target).scrollMarginTop)||0;
+  return Math.max(0,Math.min(top-padding-margin,scroller.scrollHeight-scroller.clientHeight));
+};
+document.querySelector('.nav-frame')?.addEventListener('click',event=>{
+  const link=event.target.closest?.('a[href^="#"]');
+  if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  if(reduced.matches||motion?.paused)return;
+  const hash=link.getAttribute('href'),target=document.getElementById(hash.slice(1));
+  if(!target)return;
+  event.preventDefault();stopNav();
+  const from=scrollY,distance=Math.abs(anchorY(target)-from);
+  const duration=Math.min(540,Math.max(260,225+distance*.07));
+  let start;
+  const move=time=>{
+    start??=time;
+    const progress=distance<2?1:Math.min(1,(time-start)/duration);
+    const ease=progress<.5?4*progress**3:1-((-2*progress+2)**3)/2;
+    window.scrollTo({top:from+(anchorY(target)-from)*ease,behavior:'instant'});
+    if(progress<1){navTravel=requestAnimationFrame(tick);return;}
+    if(location.hash!==hash)history.pushState(null,'',hash);
+    if(!target.hasAttribute('tabindex'))target.setAttribute('tabindex','-1');
+    target.focus({preventScroll:true});
+    requestAnimationFrame(()=>{if(navTravel===endFrame)navTravel=0;});
+  };
+  let endFrame=0;
+  const tick=time=>{endFrame=navTravel;move(time);};
+  navTravel=requestAnimationFrame(tick);
+});
+for(const type of ['wheel','touchstart','popstate'])addEventListener(type,stopNav,{passive:true});
+addEventListener('keydown',event=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key))stopNav();});
+
 const services=document.querySelector('.services');
 let captureRotationLayout=()=>null;
 mountServices(services,{
-  motion,gsap,reduced:reduced.matches||thumb,
+  motion,gsap,reduced:reduced.matches||thumb,isNavTravel:()=>Boolean(navTravel),
   onBeforeLayoutChange:()=>captureRotationLayout(),onLayoutChange:()=>ScrollTrigger.refresh()
 });
 const work=document.querySelector('#featured-work');

@@ -103,3 +103,7 @@
   .featured-work{--work-card-width:min(78vw,59svh,435px);--work-card-aspect:1.28}
   .featured-work:not([data-work-stage]) .work-heading{margin-block-end:var(--studio-section-gap)}
 }
+
+/* On desktop, let the Selected Work backdrop reach the viewport top.
+   The heading already has its own clearance below the 74px sticky mast. */
+@media(min-width:651px){#featured-work{scroll-margin-top:-74px}}

@@ -513,3 +513,9 @@ test('production passes the existing GSAP instance into Services',()=>{
   const app=readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
   assert.match(app,/mountServices\(services,\{\s*motion,gsap,reduced:/);
 });
+
+test('each service keeps its subtitle outside the hidden details and inside the shared card',()=>{
+  const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+  const cards=[...html.matchAll(/<div class="service-card">\s*<div class="service-card-surface" aria-hidden="true"><\/div>\s*<p class="service-outcome">[^<]+<\/p>\s*<div class="service-note" id="service-(\w+)" aria-hidden="true">/g)];
+  assert.deepEqual(cards.map(card=>card[1]),['strategy','design','development']);
+});

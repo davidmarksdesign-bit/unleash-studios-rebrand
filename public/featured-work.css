@@ -89,3 +89,17 @@
   [data-work-stage] .work-stripe{height:clamp(66px,16vw,98px)}
   [data-work-stage] .work-belt-group{font-size:clamp(64px,15vw,94px);gap:29px;padding-right:29px}
 }
+
+/* The stage already supplies half of its unused height above the card.
+   Add only the remaining gap so the visual spacing matches Services. */
+.featured-work{--work-card-width:clamp(292px,min(42vw,61svh),590px);--work-card-aspect:1.33}
+.featured-work[data-work-stage] .work-heading{
+  min-height:0;
+  margin-block-end:max(0px,calc(var(--studio-section-gap) - (100svh - var(--work-card-width) / var(--work-card-aspect)) / 2));
+}
+.featured-work[data-work-stage] .work-perspective{width:var(--work-card-width);aspect-ratio:var(--work-card-aspect)}
+.featured-work:not([data-work-stage]) .work-heading{margin-block-end:max(0px,calc(var(--studio-section-gap) - 20px))}
+@media(max-width:650px){
+  .featured-work{--work-card-width:min(78vw,59svh,435px);--work-card-aspect:1.28}
+  .featured-work:not([data-work-stage]) .work-heading{margin-block-end:var(--studio-section-gap)}
+}

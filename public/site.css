@@ -359,3 +359,8 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   .services>.services-inner{padding-block-start:clamp(7rem,18svh,10.5rem)}
   .services .services-head{margin-block-end:clamp(2rem,6svh,3.5rem)}
 }
+
+/* Match the reference's H2-to-content distance, not its empty stage height. */
+:root{--studio-section-gap:clamp(14rem,47.4svh,31rem)}
+.services .services-head{margin-block-end:var(--studio-section-gap)}
+@media(max-width:650px){:root{--studio-section-gap:clamp(8rem,37.5svh,20rem)}}

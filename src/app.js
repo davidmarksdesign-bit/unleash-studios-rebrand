@@ -42,15 +42,12 @@ mountServices(services,{
 const work=document.querySelector('#featured-work');
 mountFeaturedWork(work,{motion,gsap,ScrollTrigger,reduced:reduced.matches||thumb});
 if(work&&!thumb&&!reduced.matches){
-  // Keep every rendered frame opaque; travel above the viewport while Work is pinned.
-  const showTravel=(property,start,end)=>{
-    const state={mix:0};
-    gsap.to(state,{mix:1,ease:'sine.inOut',
-      scrollTrigger:{trigger:work,start,end,scrub:true},
-      onUpdate:()=>stage.style.setProperty(property,String(state.mix))});
-  };
-  showTravel('--work-park-model','top 96%','top 28%');
-  showTravel('--work-return-model','bottom 80%','bottom 18%');
+  // The section provides the occlusion. Only suppress the ambient halo so its
+  // brightness cannot outline the section edge. Never move or fade the model here.
+  const halo={mask:0};
+  gsap.to(halo,{mask:1,ease:'sine.inOut',
+    scrollTrigger:{trigger:work,start:'top 96%',end:'top 45%',scrub:true},
+    onUpdate:()=>stage.style.setProperty('--work-halo-mask',String(halo.mask))});
 }
 reduced.addEventListener('change',()=>location.reload());
 

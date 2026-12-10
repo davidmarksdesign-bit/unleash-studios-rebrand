@@ -95,31 +95,27 @@ if(intro&&!reduced.matches&&!thumb){
 }
 
 // Palette transitions don't depend on WebGL or on a painted section wrapper.
-function mountPalette(trigger,{start,end,delay=0,paint}){
+function makePaletteLayer(paint,delay=0){
   const value={mix:0};
   const tween=gsap.to(value,{...paletteEase,mix:1,paused:true,onUpdate:()=>paint(value.mix)});
   const enter=gsap.delayedCall(delay,()=>tween.play()).pause();
-  let paused=Boolean(motion?.paused),active=null;
-  const sync=item=>{
-    const next=scrollY>=item.start&&scrollY<item.end;
-    if(paused||next===active)return;
-    active=next;
+  let active=null,instant=null;
+  paint(0);
+  return (next,snap)=>{
+    if(next===active&&snap===instant)return;
+    active=next;instant=snap;
     enter.pause(0);
-    if(reduced.matches){paint(next?1:0);return;}
+    if(snap){tween.pause().progress(next?1:0);return;}
     if(!next)tween.reverse();
-    else if(delay)enter.restart(true);
+    else if(delay&&tween.progress()===0)enter.restart(true);
     else tween.play();
   };
-  paint(0);
-  const tracker=ScrollTrigger.create({trigger,start,end,onToggle:sync,onRefresh:sync});
-  sync(tracker);
-  motion?.subscribe(value=>{
-    if(paused===value)return;
-    paused=value;
-    enter.pause(0);
-    if(value)tween.pause();
-    else{active=null;sync(tracker);}
-  });
+}
+function paletteAt({height,y,max,contactTop,introTop,introBottom}){
+  const nearEnd=max-y<=Math.min(72,height*.10);
+  if(contactTop<height&&(contactTop<=height*.30||nearEnd))return 'mint';
+  if(introTop<=height*.66&&introBottom>height*.32)return 'clay';
+  return 'paper';
 }
 const root=document.documentElement;
 if(!thumb){
@@ -139,21 +135,41 @@ if(!thumb){
     const next='#'+bytes.join('');
     if(browserTint.content!==next)browserTint.content=next;
   };
-  if(intro)mountPalette(intro,{start:'top 66%',end:'bottom 32%',delay:.12,
-    paint:mix=>{
-      root.style.setProperty('--page-clay',`${mix*100}%`);
-      clayStep=mix;paintBrowserTint();
-      if(!reduced.matches)stage.style.setProperty('--intro-presence',String(mix));
-    }});
-  // The shorter poster/reduced-motion CTA may never reach 30% of the viewport.
-  const mintStart=()=>Math.min(contact.getBoundingClientRect().top+scrollY-innerHeight*.30,
-    Math.max(0,ScrollTrigger.maxScroll(window)-Math.min(72,innerHeight*.10)));
-  mountPalette(contact,{start:mintStart,end:()=>ScrollTrigger.maxScroll(window)+1,
-    paint:mix=>{
-      root.style.setProperty('--page-mint',`${mix*100}%`);
-      mintStep=mix;paintBrowserTint();
-      document.body.dataset.scrollTheme=mix.toFixed(3);
-    }});
+  const setClay=makePaletteLayer(mix=>{
+    root.style.setProperty('--page-clay',`${mix*100}%`);
+    clayStep=mix;paintBrowserTint();
+    if(!reduced.matches)stage.style.setProperty('--intro-presence',String(mix));
+  },.12);
+  const setMint=makePaletteLayer(mix=>{
+    root.style.setProperty('--page-mint',`${mix*100}%`);
+    mintStep=mix;paintBrowserTint();
+    document.body.dataset.scrollTheme=mix.toFixed(3);
+  });
+  let paletteFrame=0,paused=Boolean(motion?.paused);
+  const readPalette=()=>{
+    paletteFrame=0;
+    const scroller=document.scrollingElement||root;
+    const height=innerHeight;
+    const introRect=intro?.getBoundingClientRect();
+    const target=paletteAt({
+      height,y:Math.max(0,scroller.scrollTop),max:Math.max(0,scroller.scrollHeight-scroller.clientHeight),
+      contactTop:contact.getBoundingClientRect().top,
+      introTop:introRect?.top??Infinity,introBottom:introRect?.bottom??-Infinity
+    });
+    const snap=paused||reduced.matches;
+    setClay(target==='clay',snap);
+    setMint(target==='mint',snap);
+  };
+  const syncPalette=()=>{if(!paletteFrame)paletteFrame=requestAnimationFrame(readPalette);};
+  // Read the actual page position, including momentum that jumps between sections.
+  addEventListener('scroll',syncPalette,{passive:true});
+  addEventListener('resize',syncPalette,{passive:true});
+  addEventListener('pageshow',syncPalette);
+  addEventListener('hashchange',syncPalette);
+  window.visualViewport?.addEventListener('resize',syncPalette,{passive:true});
+  ScrollTrigger.addEventListener('refresh',syncPalette);
+  motion?.subscribe(value=>{paused=value;syncPalette();});
+  syncPalette();
 }
 if (reduced.matches && !thumb) {
   document.body.classList.add('static');

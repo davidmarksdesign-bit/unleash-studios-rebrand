@@ -398,7 +398,7 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 }
 .studio-intro + .services>.services-inner{padding-block-start:clamp(4rem,10svh,7rem)}
 @media(max-width:650px){
-  .studio-intro[data-ink-sequence]{min-height:194svh}
+  .studio-intro[data-ink-sequence]{min-height:232svh}
   .studio-intro-inner{grid-template-columns:1fr;min-height:100svh;width:calc(100% - 2 * var(--pad));padding-top:22svh}
   .studio-intro p{margin-block-start:clamp(3rem,11svh,6rem);font-size:clamp(1.25rem,5.7vw,1.6rem);line-height:1.13}
 }

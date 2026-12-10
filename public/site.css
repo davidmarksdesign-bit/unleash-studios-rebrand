@@ -63,11 +63,15 @@
 
 .scene #notes{background:var(--mint);position:relative;z-index:3;border-top:1px solid var(--line);padding-block:11px}
 
-/* One continuous plane for both panels. Only the stage glow adds local light. */
-body{background:var(--chalk);isolation:isolate}
-body:not(.static)::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--mint);opacity:var(--mint-opacity,0);will-change:opacity}
-body:not(.static) :is(.hero,.call,.scene #notes){background:transparent}
-body:not(.static) :is(.hero,.scene #notes){border-color:transparent}
+/* One shared viewport tone. Section boundaries never paint a different color. */
+:root{
+  --clay-wash:color-mix(in srgb,var(--clay) 12%,var(--chalk));
+  --viewport-tone:color-mix(in srgb,color-mix(in srgb,var(--chalk),var(--clay-wash) var(--page-clay,0%)),var(--mint) var(--page-mint,0%));
+  background:var(--viewport-tone);
+}
+body{background:transparent;isolation:isolate}
+:is(.hero,.call,.scene #notes){background:transparent}
+:is(.hero,.scene #notes){border-color:transparent}
 .model::before{content:"";position:absolute;inset:0;pointer-events:none;
   background:radial-gradient(ellipse 43% 51% at var(--glow-center,51% 49%),
     color-mix(in srgb,color-mix(in srgb,var(--paper) 58%,transparent),color-mix(in srgb,var(--paper) 78%,transparent) var(--page-mint,0%)) 8%,color-mix(in srgb,color-mix(in srgb,var(--paper) 22%,transparent),color-mix(in srgb,var(--paper) 34%,transparent) var(--page-mint,0%)) 46%,transparent 100%);
@@ -370,10 +374,6 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 /* Clay is below the model; only the copy sits in the foreground. */
 .scene .model-track{opacity:calc(1 - var(--intro-model-dim,.58) * var(--intro-presence,0))}
 @media(max-width:650px){.scene{--intro-model-dim:.72}}
-.studio-intro::before{
-  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
-  background:color-mix(in srgb,var(--clay) 12%,var(--chalk));opacity:var(--intro-presence,1);
-}
 .studio-intro-inner{
   position:relative;z-index:4;display:grid;align-content:start;text-align:left;
   grid-template-columns:minmax(0,35.75fr) minmax(0,60.45fr);column-gap:3.8%;

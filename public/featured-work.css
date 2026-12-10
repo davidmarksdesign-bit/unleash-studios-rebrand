@@ -1,6 +1,6 @@
 /* The same project content is the static, mobile and reduced-motion fallback. */
 
-  .featured-work{display:block;position:relative;z-index:4;background:var(--chalk);scroll-margin-top:82px}
+  .featured-work{display:block;position:relative;z-index:4;background:var(--viewport-tone,var(--chalk));scroll-margin-top:82px}
   .featured-work .work-shell{padding:36px 20px 58px}
   .featured-work .services-head{margin-bottom:22px}
   .work-project{padding-bottom:23px;border-bottom:1px solid var(--line)}

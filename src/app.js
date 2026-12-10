@@ -40,6 +40,74 @@ mountServices(services,{
 });
 reduced.addEventListener('change',()=>location.reload());
 
+// As at Contact, scroll picks a palette; time carries it through the ease.
+const paletteEase={duration:.96,ease:'sine.inOut'};
+const intro=document.querySelector('.studio-intro');
+if(intro&&!reduced.matches&&!thumb){
+  const paragraph=intro.querySelector('p');
+  if(paragraph&&CSS.supports('background-clip','text')){
+    intro.dataset.inkSequence='';
+    const range=document.createRange();
+    range.selectNodeContents(paragraph);
+    const measureInk=()=>{
+      const lines=[...range.getClientRects()].filter(r=>r.width>0);
+      if(!lines.length)return;
+      const block=paragraph.getBoundingClientRect();
+      const lineHeight=parseFloat(getComputedStyle(paragraph).lineHeight);
+      const paints=[],positions=[],sizes=[];
+      lines.forEach((line,i)=>{
+        const edge=`clamp(0%,calc((var(--intro-ink,1) * ${lines.length} - ${i}) * 100%),100%)`;
+        paints.push(`linear-gradient(to right,var(--charcoal) max(0%,calc(${edge} - 3%)),transparent ${edge})`);
+        positions.push(`${Math.max(0,line.left-block.left)}px ${i*lineHeight}px`);
+        sizes.push(`${Math.ceil(line.width)+2}px ${lineHeight+1}px`);
+      });
+      paragraph.style.setProperty('--intro-line-paints',paints.join(','));
+      paragraph.style.setProperty('--intro-line-positions',positions.join(','));
+      paragraph.style.setProperty('--intro-line-sizes',sizes.join(','));
+      paragraph.dataset.inkLines='';
+    };
+    const ink={mix:0};
+    let inkPaused=Boolean(motion?.paused);
+    const paintInk=()=>paragraph.style.setProperty('--intro-ink',inkPaused?'1':String(ink.mix));
+    measureInk();
+    const lineObserver=new ResizeObserver(measureInk);
+    lineObserver.observe(paragraph);
+    document.fonts.ready.then(()=>{measureInk();ScrollTrigger.refresh();});
+    // A soft start and finish, with a near-constant pace through the middle.
+    const inkEase=t=>.55*t+.45*t*t*(3-2*t);
+    gsap.to(ink,{mix:1,ease:inkEase,onUpdate:paintInk,scrollTrigger:{
+      trigger:intro,start:'top top',end:'bottom bottom',scrub:.78
+    }});
+    motion?.subscribe(value=>{inkPaused=value;paintInk();});
+    paintInk();
+  }
+  const wash={mix:0};
+  const paintWash=()=>stage.style.setProperty('--intro-presence',String(wash.mix));
+  const fade=gsap.to(wash,{...paletteEase,mix:1,paused:true,onUpdate:paintWash});
+  paintWash();
+  let paused=false,active=null;
+  const enter=gsap.delayedCall(.12,()=>fade.play()).pause();
+  const sync=trigger=>{
+    const next=scrollY>=trigger.start&&scrollY<trigger.end;
+    if(paused||next===active)return;
+    active=next;
+    enter.pause(0);
+    if(next)enter.restart(true);
+    else fade.reverse();
+  };
+  const trigger=ScrollTrigger.create({trigger:intro,start:'top 66%',end:'bottom 32%',
+    onToggle:sync,onRefresh:sync});
+  sync(trigger);
+  motion?.subscribe(value=>{
+    if(paused===value)return;
+    paused=value;
+    enter.pause(0);
+    if(value)fade.pause();
+    else{active=null;sync(trigger);}
+  });
+}
+
+
 if (reduced.matches && !thumb) {
   document.body.classList.add('static');
   projects?.parentElement.setAttribute('tabindex','0');
@@ -48,7 +116,7 @@ else if(stillProbe){
   // Same sticky geometry and live accordion, without creating a WebGL canvas.
   model.dataset.diagnostic='still';
   const tint={mix:0};
-  const fade=gsap.to(tint,{mix:1,duration:.96,ease:'sine.inOut',paused:true,
+  const fade=gsap.to(tint,{mix:1,...paletteEase,paused:true,
     onUpdate:()=>document.body.style.setProperty('--mint-opacity',String(tint.mix))});
   const sync=trigger=>{if(!motion?.paused){if(scrollY>=trigger.start)fade.play();else fade.reverse();}};
   ScrollTrigger.create({trigger:contact,start:'top 30%',onEnter:sync,onLeaveBack:sync,onRefresh:sync});
@@ -394,7 +462,7 @@ async function start(){
   };
   // Scroll chooses the target palette. Time, not scroll distance, completes the fade.
   const contactShift=gsap.to(callTheme,{
-    progress:1,duration:.96,ease:'sine.inOut',paused:true,onUpdate:paintCall
+    progress:1,...paletteEase,paused:true,onUpdate:paintCall
   });
   const syncTheme=trigger=>{
     if(paused)return;

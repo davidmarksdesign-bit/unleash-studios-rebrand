@@ -21,3 +21,9 @@ Open http://localhost:4173. For an offline copy, run `npm run portable` after bu
 - This is a separate microsite, not the studio homepage. The call link opens an email draft rather than a calendar. Search indexing is disabled.
 
 Motion reference: [Happy Lemon](https://happylemon.webflow.io/).
+
+### Services cards
+
+Each service heading stays outside its card. The subtitle is always visible inside the card; the existing scroll-driven disclosure reveals the package details beneath it. The same translucent surface grows with the reveal. It uses the shared page tone and extends left by the card inset so the subtitle and details align with the heading without losing internal padding.
+
+The visual reveal does not animate document height or change the accordion’s scroll thresholds. To spot-check it, open Services on desktop and mobile, scroll through the three offers in both directions, then toggle an offer manually. Confirm the subtitle stays visible and the card returns to its closed size.

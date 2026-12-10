@@ -39,7 +39,16 @@ mountServices(services,{
   motion,gsap,reduced:reduced.matches||thumb,
   onBeforeLayoutChange:()=>captureRotationLayout(),onLayoutChange:()=>ScrollTrigger.refresh()
 });
-mountFeaturedWork(document.querySelector('#featured-work'),{motion,gsap,ScrollTrigger,reduced:reduced.matches||thumb});
+const work=document.querySelector('#featured-work');
+mountFeaturedWork(work,{motion,gsap,ScrollTrigger,reduced:reduced.matches||thumb});
+if(work&&!thumb&&!reduced.matches){
+  // The section provides the occlusion. Only suppress the ambient halo so its
+  // brightness cannot outline the section edge. Never move or fade the model here.
+  const halo={mask:0};
+  gsap.to(halo,{mask:1,ease:'sine.inOut',
+    scrollTrigger:{trigger:work,start:'top 96%',end:'top 45%',scrub:true},
+    onUpdate:()=>stage.style.setProperty('--work-halo-mask',String(halo.mask))});
+}
 reduced.addEventListener('change',()=>location.reload());
 
 // As at Contact, scroll picks a palette; time carries it through the ease.
@@ -83,33 +92,85 @@ if(intro&&!reduced.matches&&!thumb){
     motion?.subscribe(value=>{inkPaused=value;paintInk();});
     paintInk();
   }
-  const wash={mix:0};
-  const paintWash=()=>stage.style.setProperty('--intro-presence',String(wash.mix));
-  const fade=gsap.to(wash,{...paletteEase,mix:1,paused:true,onUpdate:paintWash});
-  paintWash();
-  let paused=false,active=null;
-  const enter=gsap.delayedCall(.12,()=>fade.play()).pause();
-  const sync=trigger=>{
-    const next=scrollY>=trigger.start&&scrollY<trigger.end;
-    if(paused||next===active)return;
-    active=next;
-    enter.pause(0);
-    if(next)enter.restart(true);
-    else fade.reverse();
-  };
-  const trigger=ScrollTrigger.create({trigger:intro,start:'top 66%',end:'bottom 32%',
-    onToggle:sync,onRefresh:sync});
-  sync(trigger);
-  motion?.subscribe(value=>{
-    if(paused===value)return;
-    paused=value;
-    enter.pause(0);
-    if(value)fade.pause();
-    else{active=null;sync(trigger);}
-  });
 }
 
-
+// Palette transitions don't depend on WebGL or on a painted section wrapper.
+function makePaletteLayer(paint,delay=0){
+  const value={mix:0};
+  const tween=gsap.to(value,{...paletteEase,mix:1,paused:true,onUpdate:()=>paint(value.mix)});
+  const enter=gsap.delayedCall(delay,()=>tween.play()).pause();
+  let active=null,instant=null;
+  paint(0);
+  return (next,snap)=>{
+    if(next===active&&snap===instant)return;
+    active=next;instant=snap;
+    enter.pause(0);
+    if(snap){tween.pause().progress(next?1:0);return;}
+    if(!next)tween.reverse();
+    else if(delay&&tween.progress()===0)enter.restart(true);
+    else tween.play();
+  };
+}
+function paletteAt({height,y,max,contactTop,introTop,introBottom}){
+  const nearEnd=max-y<=Math.min(72,height*.10);
+  if(contactTop<height&&(contactTop<=height*.30||nearEnd))return 'mint';
+  if(introTop<=height*.66&&introBottom>height*.32)return 'clay';
+  return 'paper';
+}
+const root=document.documentElement;
+if(!thumb){
+  // iOS can paint the area above the page with theme-color rather than CSS.
+  // Use the same sRGB blend as the page (including the 12% Clay wash).
+  const browserTint=document.querySelector('meta[name="theme-color"]');
+  const colors=getComputedStyle(root);
+  const parseBrandHex=name=>colors.getPropertyValue(name).trim().slice(1).match(/.{2}/g).map(v=>parseInt(v,16));
+  const chalk=parseBrandHex('--chalk'),clay=parseBrandHex('--clay'),mint=parseBrandHex('--mint');
+  let clayStep=0,mintStep=0;
+  const paintBrowserTint=()=>{
+    if(!browserTint)return;
+    const bytes=chalk.map((base,i)=>{
+      const wash=base+(clay[i]-base)*.12*clayStep;
+      return Math.round(wash+(mint[i]-wash)*mintStep).toString(16).padStart(2,'0');
+    });
+    const next='#'+bytes.join('');
+    if(browserTint.content!==next)browserTint.content=next;
+  };
+  const setClay=makePaletteLayer(mix=>{
+    root.style.setProperty('--page-clay',`${mix*100}%`);
+    clayStep=mix;paintBrowserTint();
+    if(!reduced.matches)stage.style.setProperty('--intro-presence',String(mix));
+  },.12);
+  const setMint=makePaletteLayer(mix=>{
+    root.style.setProperty('--page-mint',`${mix*100}%`);
+    mintStep=mix;paintBrowserTint();
+    document.body.dataset.scrollTheme=mix.toFixed(3);
+  });
+  let paletteFrame=0,paused=Boolean(motion?.paused);
+  const readPalette=()=>{
+    paletteFrame=0;
+    const scroller=document.scrollingElement||root;
+    const height=innerHeight;
+    const introRect=intro?.getBoundingClientRect();
+    const target=paletteAt({
+      height,y:Math.max(0,scroller.scrollTop),max:Math.max(0,scroller.scrollHeight-scroller.clientHeight),
+      contactTop:contact.getBoundingClientRect().top,
+      introTop:introRect?.top??Infinity,introBottom:introRect?.bottom??-Infinity
+    });
+    const snap=paused||reduced.matches;
+    setClay(target==='clay',snap);
+    setMint(target==='mint',snap);
+  };
+  const syncPalette=()=>{if(!paletteFrame)paletteFrame=requestAnimationFrame(readPalette);};
+  // Read the actual page position, including momentum that jumps between sections.
+  addEventListener('scroll',syncPalette,{passive:true});
+  addEventListener('resize',syncPalette,{passive:true});
+  addEventListener('pageshow',syncPalette);
+  addEventListener('hashchange',syncPalette);
+  window.visualViewport?.addEventListener('resize',syncPalette,{passive:true});
+  ScrollTrigger.addEventListener('refresh',syncPalette);
+  motion?.subscribe(value=>{paused=value;syncPalette();});
+  syncPalette();
+}
 if (reduced.matches && !thumb) {
   document.body.classList.add('static');
   projects?.parentElement.setAttribute('tabindex','0');
@@ -117,16 +178,12 @@ if (reduced.matches && !thumb) {
 else if(stillProbe){
   // Same sticky geometry and live accordion, without creating a WebGL canvas.
   model.dataset.diagnostic='still';
-  const tint={mix:0};
-  const fade=gsap.to(tint,{mix:1,...paletteEase,paused:true,
-    onUpdate:()=>document.body.style.setProperty('--mint-opacity',String(tint.mix))});
-  const sync=trigger=>{if(!motion?.paused){if(scrollY>=trigger.start)fade.play();else fade.reverse();}};
-  ScrollTrigger.create({trigger:contact,start:'top 30%',onEnter:sync,onLeaveBack:sync,onRefresh:sync});
 }
 else start().catch(error=>{
   console.warn('Using the static iMac poster:',error.message);
   document.body.classList.add('static');
   model.dataset.ready='false';
+  requestAnimationFrame(()=>ScrollTrigger.refresh());
 });
 
 async function start(){
@@ -455,27 +512,6 @@ async function start(){
   ScrollTrigger.addEventListener('refresh',syncRotationRange);
   syncRotationRange();
   m.p=scrollRotation.phaseAt(scrollY);
-  const callTheme={progress:0};
-  const paintCall=()=>{
-    const blend=callTheme.progress;
-    document.body.style.setProperty('--page-mint',`${blend*100}%`);
-    document.body.style.setProperty('--mint-opacity',String(blend));
-    document.body.dataset.scrollTheme=blend.toFixed(3);
-  };
-  // Scroll chooses the target palette. Time, not scroll distance, completes the fade.
-  const contactShift=gsap.to(callTheme,{
-    progress:1,...paletteEase,paused:true,onUpdate:paintCall
-  });
-  const syncTheme=trigger=>{
-    if(paused)return;
-    if(scrollY>=trigger.start)contactShift.play();
-    else contactShift.reverse();
-  };
-  const themeTrigger=ScrollTrigger.create({
-    trigger:contact,start:'top 30%',end:()=>ScrollTrigger.maxScroll(window)+1,
-    onEnter:syncTheme,onLeaveBack:syncTheme,onRefresh:syncTheme
-  });
-  paintCall();
   const contactFraming=gsap.to(framing,{
     contact:1,ease:'power1.inOut',
     scrollTrigger:{trigger:contact,start:'top bottom',end:'top 38%',scrub:true}
@@ -486,10 +522,8 @@ async function start(){
     if(value){
       clearPointer();
       for(const tween of motionTweens){tween.scrollTrigger.disable(false);tween.pause();}
-      themeTrigger.disable(false);contactShift.pause();
     }else{
       for(const tween of motionTweens)tween.scrollTrigger.enable(false);
-      themeTrigger.enable(false);
       ScrollTrigger.refresh();
     }
   }
@@ -497,11 +531,10 @@ async function start(){
   if(motion?.paused)updatePause(true);
   canvas.addEventListener('webglcontextlost',()=>{
     for(const tween of motionTweens){tween.scrollTrigger.kill();tween.kill();}
-    themeTrigger.kill();contactShift.kill();
     ScrollTrigger.removeEventListener('refresh',syncRotationRange);
     captureRotationLayout=()=>null;
     pointerListeners.abort();stopSyncingPause?.();
-    delete document.body.dataset.scrollTheme;document.body.style.removeProperty('--page-mint');document.body.style.removeProperty('--mint-opacity');visibility.disconnect();cancelAnimationFrame(raf);
+    visibility.disconnect();cancelAnimationFrame(raf);
     model.dataset.ready='false';document.body.classList.add('static');
   });
   // The first draw compiles the shaders with the still in place. On the

@@ -417,8 +417,6 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 /* On desktop the short service description is plain copy, not a second pill. */
 @media(min-width:651px){.services .service-outcome{background:none}}
 
-/* Around Work and the CTA, the model casts its own shadow. The separate viewport
-   halo must not come back under Safari's exiting sticky work scene. */
-@media(max-width:650px){
-  .model::before{opacity:calc(1 - var(--work-hide-model,0))}
-}
+/* Around Work and the CTA, retain the model shadow without the separate
+   viewport halo that can show a hard edge under the exiting sticky scene. */
+.model::before{opacity:calc(1 - var(--work-hide-model,0))}

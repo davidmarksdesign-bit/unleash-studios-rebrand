@@ -372,9 +372,11 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 /* The intro holds the offset type while its paragraph fills one line at a time. */
 .studio-intro{position:relative;color:var(--charcoal)}
 /* Clay is below the model; only the copy sits in the foreground. */
-.scene .model-track{
-  opacity:calc((1 - var(--intro-model-dim,.58) * var(--intro-presence,0)) *
-    (1 - var(--work-hide-model,0) * (1 - var(--work-return-model,0))));
+.scene .model-track{opacity:calc(1 - var(--intro-model-dim,.58) * var(--intro-presence,0))}
+/* Move the sticky model surface, not its opacity. The 3D scroll rotation continues
+   as the surface travels, and reversing scroll retraces the same route. */
+body:not(.static) .model-track .model{
+  translate:0 calc(-100% * var(--work-park-model,0) * (1 - var(--work-return-model,0)));
 }
 @media(max-width:650px){.scene{--intro-model-dim:.72}}
 .studio-intro-inner{
@@ -419,4 +421,4 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 
 /* Around Work and the CTA, retain the model shadow without the separate
    viewport halo that can show a hard edge under the exiting sticky scene. */
-.model::before{opacity:calc(1 - var(--work-hide-model,0))}
+.model::before{opacity:calc(1 - var(--work-park-model,0))}

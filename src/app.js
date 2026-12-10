@@ -42,15 +42,15 @@ mountServices(services,{
 const work=document.querySelector('#featured-work');
 mountFeaturedWork(work,{motion,gsap,ScrollTrigger,reduced:reduced.matches||thumb});
 if(work&&!thumb&&!reduced.matches){
-  // Feather the model itself, not an opaque sheet over its canvas and halo.
-  const mask=(property,start,end)=>{
+  // Keep every rendered frame opaque; travel above the viewport while Work is pinned.
+  const showTravel=(property,start,end)=>{
     const state={mix:0};
     gsap.to(state,{mix:1,ease:'sine.inOut',
       scrollTrigger:{trigger:work,start,end,scrub:true},
       onUpdate:()=>stage.style.setProperty(property,String(state.mix))});
   };
-  mask('--work-hide-model','top 85%','top 52%');
-  mask('--work-return-model','bottom 42%','bottom 6%');
+  showTravel('--work-park-model','top 96%','top 28%');
+  showTravel('--work-return-model','bottom 80%','bottom 18%');
 }
 reduced.addEventListener('change',()=>location.reload());
 

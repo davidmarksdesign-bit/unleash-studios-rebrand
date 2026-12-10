@@ -459,10 +459,11 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 
 /* Quiet secondary links inside the existing Mint call section. */
 .contact-socials{display:flex;align-items:center;justify-content:center;gap:.5rem;margin-top:clamp(.75rem,2svh,1.125rem)}
-.contact-socials a{
+.contact-socials :is(a,.contact-social-pending){
   display:inline-grid;place-items:center;inline-size:44px;block-size:44px;border-radius:999px;
   color:var(--pine);border:1px solid color-mix(in srgb,currentColor 38%,transparent);
 }
+.contact-social-pending{opacity:.65}
 .contact-socials svg{inline-size:28px;block-size:28px;pointer-events:none}
 .contact-socials a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 @media(hover:hover){.contact-socials a:hover{background:var(--pine);border-color:var(--pine);color:var(--mint)}}

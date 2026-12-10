@@ -463,6 +463,6 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
   display:inline-grid;place-items:center;inline-size:44px;block-size:44px;border-radius:999px;
   color:var(--pine);border:1px solid color-mix(in srgb,currentColor 38%,transparent);
 }
-.contact-socials svg{inline-size:18px;block-size:18px;pointer-events:none}
+.contact-socials svg{inline-size:28px;block-size:28px;pointer-events:none}
 .contact-socials a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 @media(hover:hover){.contact-socials a:hover{background:var(--pine);border-color:var(--pine);color:var(--mint)}}

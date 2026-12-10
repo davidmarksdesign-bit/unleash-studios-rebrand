@@ -95,9 +95,9 @@ html{scroll-padding-top:74px}
 /* Both layers share one horizontal position, so the underline tracks the glyph fill. */
 @media(hover:hover) and (pointer:fine) and (forced-colors:none){
   .mast{--nav-hover-ink:color-mix(in srgb,var(--clay),var(--charcoal) calc(var(--page-mint,0%) * .25))}
-  .mast :is(.nav-links a,.nav-cta):hover{color:var(--nav-hover-ink,var(--clay))}
+  .mast :is(.nav-links a,.nav-work-mobile,.nav-cta):hover{color:var(--nav-hover-ink,var(--clay))}
   @supports (background-clip:text) or (-webkit-background-clip:text){
-    .mast :is(.nav-links a,.nav-cta){
+    .mast :is(.nav-links a,.nav-work-mobile,.nav-cta){
       background-image:
         linear-gradient(90deg,var(--nav-hover-ink,var(--clay)) 50%,var(--ink) 50%),
         linear-gradient(90deg,var(--nav-hover-ink,var(--clay)) 50%,transparent 50%);
@@ -107,11 +107,11 @@ html{scroll-padding-top:74px}
       -webkit-background-clip:text,padding-box;background-clip:text,padding-box;
       -webkit-text-fill-color:transparent;text-decoration:none;
     }
-    .mast :is(.nav-links a,.nav-cta):hover{
+    .mast :is(.nav-links a,.nav-work-mobile,.nav-cta):hover{
       background-position:0 0,0 calc(50% + .62em);text-decoration:none;
     }
     @media(prefers-reduced-motion:no-preference){
-      .mast :is(.nav-links a,.nav-cta){transition:background-position .32s cubic-bezier(.25,.65,.35,1)}
+      .mast :is(.nav-links a,.nav-work-mobile,.nav-cta){transition:background-position .32s cubic-bezier(.25,.65,.35,1)}
     }
   }
 }
@@ -456,16 +456,6 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 }
 @media(forced-colors:active){.mast>.nav-frost:first-child{background:Canvas}}
 
-/* Keep all three text links and the call target readable on compact phones. */
-@media(max-width:480px){
-  .mast .nav-frame{font-size:clamp(13px,3.65vw,16.52px)}
-  .nav-links{gap:clamp(8px,2.5vw,12px)}
-}
-@media(max-width:390px){
-  .mast .nav-frame{grid-template-columns:minmax(0,1fr) 36px auto;column-gap:8px}
-  .mast .nav-brand{width:36px}
-}
-
 /* Quiet secondary links inside the existing Mint call section. */
 .contact-socials{display:flex;align-items:center;justify-content:center;gap:.5rem;margin-top:clamp(.75rem,2svh,1.125rem)}
 .contact-socials :is(a,.contact-social-pending){
@@ -476,3 +466,28 @@ body:not(.static) .model[data-poster-fit="true"] #poster{
 .contact-socials svg{inline-size:28px;block-size:28px;pointer-events:none}
 .contact-socials a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 @media(hover:hover){.contact-socials a:hover{background:var(--pine);border-color:var(--pine);color:var(--mint)}}
+
+
+/* Two equal side frames distribute their intrinsic labels to the logo. */
+.mast .nav-right{display:flex;align-items:center;justify-content:flex-end;min-width:0}
+.mast .nav-work-mobile{display:none}
+@media(max-width:650px){
+  .mast{padding-inline:clamp(.875rem,5.5vw,1.75rem)}
+  .mast .nav-frame{
+    grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);
+    column-gap:0;
+    font-size:clamp(.8125rem,3.6vw,1.0325rem);
+  }
+  .mast .nav-links,.mast .nav-right{
+    display:flex;align-items:center;justify-content:space-between;gap:.375rem
+  }
+  /* Zero-width inner edges let space-between distribute both gaps. */
+  .mast .nav-links::after,.mast .nav-right::before{content:"";flex:0 0 0;pointer-events:none}
+  .mast .nav-brand{justify-self:center}
+  .mast .nav-links .nav-work-desktop{display:none}
+  .mast .nav-work-mobile{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap}
+}
+@media(max-width:360px){
+  .mast{padding-inline:.75rem}
+  .mast .nav-frame{font-size:clamp(.75rem,3.82vw,.8125rem)}
+}

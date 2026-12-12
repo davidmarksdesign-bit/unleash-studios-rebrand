@@ -1,5 +1,14 @@
 
 const TURN_HALF=.25;
+const TURN_RAMP=.2;
+// Keep the original turn window and holds. Ramp the angular velocity
+// at the shoulders, but carry it evenly through the face handoff.
+function turnEase(t){
+  const velocity=1/(1-TURN_RAMP);
+  if(t<TURN_RAMP)return velocity*t*t/(2*TURN_RAMP);
+  if(t>1-TURN_RAMP)return 1-velocity*(1-t)*(1-t)/(2*TURN_RAMP);
+  return velocity*(t-TURN_RAMP/2);
+}
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 
 // One rotor, alternating front/back planes. Scroll decides the angle, never layout.
@@ -12,7 +21,7 @@ export function projectFrame(progress,count,paused=false,momentum=0){
   if(nearest<=0||nearest>=count||Math.abs(units-nearest)>=TURN_HALF||paused)
     return {active,angle:mix(active*180),faces:[active]};
   const t=clamp((units-nearest+TURN_HALF)/(TURN_HALF*2),0,1);
-  const eased=t*t*(3-2*t);
+  const eased=turnEase(t);
   return {active,angle:mix(180*(nearest-1+eased)),faces:[nearest-1,nearest]};
 }
 
@@ -37,7 +46,7 @@ export function advanceWorkProgress(current,target,elapsedMs,count){
   const difference=target-current;
   const magnitude=Math.abs(difference);
   const maxStep=dt*.0032/count;
-  if(magnitude<=Math.min(.0035,maxStep))return target;
+  if(magnitude<=Math.min(.00025/count,maxStep))return target;
   const eased=magnitude*(-Math.expm1(-dt/48));
   return current+Math.sign(difference)*Math.min(maxStep,eased,magnitude);
 }
@@ -59,11 +68,15 @@ function mountStage(section,{motion,ScrollTrigger}){
   stage.tabIndex=0;
   stage.setAttribute('aria-describedby','work-keyboard-help');
   let progress=0,target=0,raf=0,previousTime=0,momentum=0;
-  let paused=!!motion?.paused,lastActive=-1,lastFaces='',lastTitles='';
+  let paused=!!motion?.paused,lastActive=-1,lastFaces='',lastTitles='',lastAngle;
+  const lastOffsets=[];
   section.dataset.workStage='';
   function paint(p){
     const {active,angle,faces}=projectFrame(p,cards.length,paused,momentum);
-    section.style.setProperty('--work-angle',angle+'deg');
+    if(lastAngle!==angle){
+      section.style.setProperty('--work-angle',angle+'deg');
+      lastAngle=angle;
+    }
     const key=faces.join(',');
     if(lastFaces!==key){
       cards.forEach((card,i)=>card.toggleAttribute('data-work-face',faces.includes(i)));
@@ -75,7 +88,11 @@ function mountStage(section,{motion,ScrollTrigger}){
       ribbons.forEach((ribbon,i)=>ribbon.toggleAttribute('data-work-title',titles.some(([index])=>index===i)));
       lastTitles=titleKey;
     }
-    titles.forEach(([index,y])=>ribbons[index]?.style.setProperty('--work-title-y',y+'%'));
+    titles.forEach(([index,y])=>{
+      if(lastOffsets[index]===y)return;
+      ribbons[index]?.style.setProperty('--work-title-y',y+'%');
+      lastOffsets[index]=y;
+    });
     if(lastActive===active)return;
     const focused=cards.some((card,i)=>i!==active&&card.contains(document.activeElement));
     if(focused)stage.focus({preventScroll:true});

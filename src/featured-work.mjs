@@ -1,5 +1,13 @@
 
 const TURN_HALF=.25;
+const TURN_RAMP=.18;
+// Ease into/out of the reading holds, with even angular speed through edge-on.
+function turnEase(t){
+  const speed=1/(1-TURN_RAMP);
+  if(t<TURN_RAMP)return speed*t*t/(2*TURN_RAMP);
+  if(t>1-TURN_RAMP)return 1-speed*(1-t)*(1-t)/(2*TURN_RAMP);
+  return speed*(t-TURN_RAMP/2);
+}
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 
 // One rotor, alternating front/back planes. Scroll decides the angle, never layout.
@@ -12,7 +20,7 @@ export function projectFrame(progress,count,paused=false,momentum=0){
   if(nearest<=0||nearest>=count||Math.abs(units-nearest)>=TURN_HALF||paused)
     return {active,angle:mix(active*180),faces:[active]};
   const t=clamp((units-nearest+TURN_HALF)/(TURN_HALF*2),0,1);
-  const eased=t*t*(3-2*t);
+  const eased=turnEase(t);
   return {active,angle:mix(180*(nearest-1+eased)),faces:[nearest-1,nearest]};
 }
 
@@ -37,7 +45,7 @@ export function advanceWorkProgress(current,target,elapsedMs,count){
   const difference=target-current;
   const magnitude=Math.abs(difference);
   const maxStep=dt*.0032/count;
-  if(magnitude<=Math.min(.0035,maxStep))return target;
+  if(magnitude<=Math.min(.00012,maxStep))return target;
   const eased=magnitude*(-Math.expm1(-dt/48));
   return current+Math.sign(difference)*Math.min(maxStep,eased,magnitude);
 }
@@ -55,15 +63,19 @@ function mountStage(section,{motion,ScrollTrigger}){
   const cards=[...section.querySelectorAll('.work-project')];
   const ribbons=[...section.querySelectorAll('[data-work-marquee]')];
   const stage=section.querySelector('.work-stage');
-  if(!track||!stage||cards.length<2||!ScrollTrigger)return;
+  const rotor=section.querySelector('.work-rotor');
+  if(!track||!stage||!rotor||cards.length<2||!ScrollTrigger)return;
   stage.tabIndex=0;
   stage.setAttribute('aria-describedby','work-keyboard-help');
   let progress=0,target=0,raf=0,previousTime=0,momentum=0;
-  let paused=!!motion?.paused,lastActive=-1,lastFaces='',lastTitles='';
+  let paused=!!motion?.paused,lastActive=-1,lastFaces='',lastTitles='',lastAngle;
   section.dataset.workStage='';
   function paint(p){
     const {active,angle,faces}=projectFrame(p,cards.length,paused,momentum);
-    section.style.setProperty('--work-angle',angle+'deg');
+    if(lastAngle!==angle){
+      rotor.style.transform=`rotateX(${angle}deg)`;
+      lastAngle=angle;
+    }
     const key=faces.join(',');
     if(lastFaces!==key){
       cards.forEach((card,i)=>card.toggleAttribute('data-work-face',faces.includes(i)));
@@ -75,7 +87,7 @@ function mountStage(section,{motion,ScrollTrigger}){
       ribbons.forEach((ribbon,i)=>ribbon.toggleAttribute('data-work-title',titles.some(([index])=>index===i)));
       lastTitles=titleKey;
     }
-    titles.forEach(([index,y])=>ribbons[index]?.style.setProperty('--work-title-y',y+'%'));
+    titles.forEach(([index,y])=>ribbons[index]?.style.setProperty('transform',`translateY(${y}%)`));
     if(lastActive===active)return;
     const focused=cards.some((card,i)=>i!==active&&card.contains(document.activeElement));
     if(focused)stage.focus({preventScroll:true});
@@ -125,9 +137,9 @@ function mountStage(section,{motion,ScrollTrigger}){
     stage.removeEventListener('keydown',step);
     stage.removeAttribute('tabindex');stage.removeAttribute('aria-describedby');
     cards.forEach(card=>{card.inert=false;card.removeAttribute('data-work-current');card.removeAttribute('data-work-face');});
-    ribbons.forEach(ribbon=>{ribbon.removeAttribute('data-work-title');ribbon.style.removeProperty('--work-title-y');});
+    ribbons.forEach(ribbon=>{ribbon.removeAttribute('data-work-title');ribbon.style.removeProperty('transform');});
     delete section.dataset.workStage;delete section.dataset.workPaused;
-    section.style.removeProperty('--work-angle');
+    rotor.style.removeProperty('transform');
   };
 }
 // Without motion, the same project content remains in normal document flow.

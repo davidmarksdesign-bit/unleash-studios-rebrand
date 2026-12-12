@@ -78,3 +78,19 @@ test('momentum builds from a fast input in either direction and eases to rest',(
   for(let i=0;i<50;i++){m=advanceWorkMomentum(m,0,16);assert.ok(m<=prior);prior=m;}
   assert.equal(m,0);
 });
+test('slow scroll passes edge-on at an even angular pace in both directions',()=>{
+  for(const edge of [1,2])for(const dir of [1,-1]){
+    const step=.015;
+    const angles=Array.from({length:13},(_,i)=>projectFrame((edge+dir*(i-6)*step)/3,3).angle);
+    const deltas=angles.slice(1).map((angle,i)=>dir*(angle-angles[i]));
+    assert.ok(deltas.every(d=>d>0&&d<7));
+    assert.ok(Math.max(...deltas)-Math.min(...deltas)<.01);
+  }
+});
+test('small mid-turn movements ease rather than snapping to the target',()=>{
+  for(const dir of [1,-1]){
+    const start=1/3, end=start+dir*.003;
+    const next=advanceWorkProgress(start,end,16,3);
+    assert.ok(dir*(next-start)>0&&dir*(end-next)>0);
+  }
+});

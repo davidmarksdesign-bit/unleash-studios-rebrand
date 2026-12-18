@@ -1,35 +1,27 @@
-# Unleash Studios | The Studio Computer
+# Unleash Studios
 
-A standalone browser study: a translucent Bondi Blue iMac, a live CRT wordmark, and a full turn driven by scrolling.
+[View the live site](https://unleashstudios.dev/)
 
-## Run locally
+I designed and built my studio site around a scroll-driven 3D iMac. I wanted the page to feel alive, but visitors still had to be able to skim the services, browse the work, or jump straight to getting in touch.
 
-```sh
-npm ci
-npm run build
-npm run check
-npm run dev
-```
+## A detailed 3D hero without the wait
 
-Open http://localhost:4173. For an offline copy, run `npm run portable` after building.
+I refined the iMac in Blender and brought it into the browser with Three.js. The challenge was keeping the iMac’s detail without slowing down the page, especially on phones. I compressed the model to under 650 KB and showed a lightweight still in the same position until the live model was ready. On phones, I prioritized smooth movement during scrolling and sharper detail when the page was still.
 
-## How it works
+## Services that keep up with the reader
 
-- Three.js renders the iMac and a separate CRT wordmark scene. The Blender-exported GLBs and poster are in `public/assets/`.
-- GSAP ties the turn to page position. The backdrop uses a separate one-second reversible fade, triggered when the call section reaches 30% from the top of the viewport.
-- CSS handles the sticky navigation, backdrop layer and reduced-motion layout. Pausing motion freezes the animations; touch does not trigger pointer tracking. Without WebGL, the hero uses a poster.
-- This is a separate microsite, not the studio homepage. The call link opens an email draft rather than a calendar. Search indexing is disabled.
+I wanted the offers to open as you reached them, without making you read each one on the way past. I used JavaScript to tell a slow scroll from a quick flick by measuring how much of the screen you travelled and how quickly. That decides whether a panel opens. GSAP handles the reveal itself, bringing in the intro, deliverable, and list in three beats. Keeping those jobs separate meant I could change the pace of the reveal without moving the text someone was reading, shifting the Work shortcut, or making the iMac jump.
 
-Motion reference: [Happy Lemon](https://happylemon.webflow.io/).
+## A project card that actually turns
 
-### Services cards
+I wanted Selected Work to feel like turning one physical card, not swapping between images. GSAP ScrollTrigger tracks where you are in the section, and CSS turns the card in 3D. JavaScript uses that same scroll position to time the title separately, so the outgoing title clears as the card turns. I spread bigger scroll jumps across several frames so a quick flick still shows the turns between projects. One smoothing change passed the tests but lost the flip on my device, so I reverted it. The turn was the point.
 
-Each service heading stays outside its card. The subtitle is always visible inside the card; the existing scroll-driven disclosure reveals the package details beneath it. The same translucent surface grows with the reveal. It uses the shared page tone and extends left by the card inset so the subtitle and details align with the heading without losing internal padding.
+## Tools and local setup
 
-The visual reveal does not animate document height or change the accordion’s scroll thresholds. To spot-check it, open Services on desktop and mobile, scroll through the three offers in both directions, then toggle an offer manually. Confirm the subtitle stays visible and the card returns to its closed size.
+Blender, Three.js, GSAP ScrollTrigger, JavaScript, HTML, and CSS. Built with esbuild and hosted on Vercel. The site supports pause and reduced motion.
 
-### Frosted navigation
+With Node.js, npm, and Python 3 installed, run `npm ci`, `npm run build`, then `npm run dev`. Open `http://localhost:4173`. Run `npm run check` for the automated checks.
 
-The sticky nav has four decorative layers, each with an 85 px height and a 25% warm-white tint. Their 3, 5, 7, and 9 px blur passes fade to clear at different stops so the page shows through without a hard lower edge. The effect does not change the nav layout or add scroll work in JavaScript. Browsers without backdrop blur get a translucent gradient; reduced-transparency and forced-color settings use a solid fill instead.
+## What I’d carry into the next build
 
-To check the effect, scroll from the hero through Selected Work to the Mint footer on desktop and mobile. The nav should stay readable and clickable, with the backdrop fading into the page below it.
+The live site keeps the 3D hero, scroll-revealed Services, and rotating project cards without making visitors follow a fixed pace. The biggest challenge was getting those interactions to coexist: opening one panel could affect what someone was reading, where a shortcut landed, and how the iMac moved. Next time, I’d prototype those handoffs together on a real phone before polishing each section. I’d test a slow scroll, a fast flick, a reversal, and a nav jump early, while it’s still easy to change how the page behaves.

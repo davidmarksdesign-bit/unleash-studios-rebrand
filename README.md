@@ -29,3 +29,5 @@ The live site keeps the 3D hero, scroll-revealed Services, and rotating project 
 ## Usage and attribution
 
 You’re welcome to learn from and adapt the original scroll-interaction code in this repo. If you reuse or adapt that code in a project you share, credit **David Marks / Unleash Studios** and link back to this repository in your README or project credits. This permission applies only to the scroll-interaction code, not the rest of the site or any third-party assets.
+
+© 2026 David Marks. This repository is provided as a portfolio showcase. Except for the scroll-interaction permission above and what GitHub’s terms or applicable law allow, please get my written permission before reusing or redistributing my original code, design, or assets. Third-party materials remain subject to their own licenses.

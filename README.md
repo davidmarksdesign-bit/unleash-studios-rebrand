@@ -25,3 +25,7 @@ With Node.js, npm, and Python 3 installed, run `npm ci`, `npm run build`, then `
 ## What I’d carry into the next build
 
 The live site keeps the 3D hero, scroll-revealed Services, and rotating project cards without making visitors follow a fixed pace. The biggest challenge was getting those interactions to coexist: opening one panel could affect what someone was reading, where a shortcut landed, and how the iMac moved. Next time, I’d prototype those handoffs together on a real phone before polishing each section. I’d test a slow scroll, a fast flick, a reversal, and a nav jump early, while it’s still easy to change how the page behaves.
+
+## Usage and attribution
+
+You’re welcome to learn from and adapt the original scroll-interaction code in this repo. If you reuse or adapt that code in a project you share, credit **David Marks / Unleash Studios** and link back to this repository in your README or project credits. This permission applies only to the scroll-interaction code, not the rest of the site or any third-party assets.
